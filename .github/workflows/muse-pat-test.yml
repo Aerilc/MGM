@@ -1,0 +1,10 @@
+name: muse-pat-test
+# Temporary permission test file created by Muse to verify the fine-grained
+# PAT can write workflow files. Manual dispatch only; safe to delete.
+on:
+  workflow_dispatch:
+jobs:
+  noop:
+    runs-on: ubuntu-latest
+    steps:
+      - run: echo "muse pat workflow write test"
