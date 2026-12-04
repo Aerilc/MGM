@@ -32,6 +32,12 @@ body{margin:0;background:var(--paper);color:var(--ink);font-family:var(--font);l
 a{color:inherit}
 button{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent-dk);outline-offset:2px;border-radius:4px}
+::selection{background:var(--accent-soft);color:var(--ink)}
+.skip-link{position:absolute;left:16px;top:-60px;z-index:200;background:var(--nav);color:var(--nav-ink);padding:10px 18px;border-radius:999px;font-size:14px;font-weight:700;text-decoration:none;transition:top .2s var(--ease)}
+.skip-link:focus{top:12px}
+.load-state{margin:26px 0 0;padding:14px 18px;border:1px solid var(--line2);border-radius:12px;background:var(--card);color:var(--ink2);font-size:14px}
+.load-state[hidden]{display:none}
+.load-retry{margin-left:12px;border:1px solid var(--line2);background:var(--paper2);color:var(--ink);border-radius:999px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer;min-height:32px}
 .mono{font-variant-numeric:tabular-nums;letter-spacing:.02em}
 .serif-i{font-family:var(--serif);font-style:italic}
 .wrap{max-width:1200px;margin:0 auto;padding:0 20px}
@@ -140,7 +146,7 @@ button{font:inherit;color:inherit}
 .row-main{min-width:0}
 .row-title{font-size:15.5px;font-weight:600;line-height:1.55;text-decoration:none;overflow-wrap:anywhere}
 .row-title:hover{color:var(--accent-dk);text-decoration:underline;text-underline-offset:3px}
-.new-badge{display:inline-block;background:var(--accent);color:#FFF7EC;font-size:10.5px;font-weight:800;line-height:1;padding:3px 6px;border-radius:4px;margin-left:8px;vertical-align:2px;letter-spacing:.08em}
+.new-badge{display:inline-block;background:var(--accent-dk);color:#FFF7EC;font-size:10.5px;font-weight:800;line-height:1;padding:3px 6px;border-radius:4px;margin-left:8px;vertical-align:2px;letter-spacing:.08em}
 .row-meta{margin-top:4px;font-size:12px;color:var(--ink3);letter-spacing:.02em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 .prog{display:block;height:5px;background:#E4D9BF;border-radius:99px;margin-top:9px;overflow:hidden;max-width:520px}
 .prog-fill{display:block;height:100%;background:var(--accent);border-radius:99px}
@@ -264,7 +270,9 @@ button{font:inherit;color:inherit}
   .sig-num{font-size:36px}
   .sig-cap{font-size:10.5px;line-height:1.45}
   .subnav{top:64px;margin-top:16px;padding:5px}
-  .sub-pill{min-height:34px;padding:6px 11px;font-size:13px}
+  .sub-pill{min-height:44px;padding:6px 11px;font-size:13px}
+  .pill{min-height:44px}
+  .cap-link{min-height:44px}
   .upd-sec{margin-top:24px}
   .zone{margin-top:32px}
   .zone-tag{font-size:13px;margin:8px 0 10px}
@@ -289,12 +297,13 @@ button{font:inherit;color:inherit}
 }
 /* ---------- reduced motion ---------- */
 @media (prefers-reduced-motion: reduce){
-  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+  *,*::before,*::after{animation-duration:.01ms!important;animation-iteration-count:1!important;scroll-behavior:auto!important}
   .row:hover,.pill:hover,.zone-more:hover,.more-btn:hover,.src-card:hover,.zact:hover{transform:none}
 }
 </style>
 </head>
 <body>
+<a class="skip-link" href="#view-radar">跳到监测内容</a>
 <nav class="capnav" aria-label="页面栏目">
   <div class="cap-in">
     <button type="button" class="cap-brand navlink on" data-view="radar"><span class="bmark" aria-hidden="true"></span><span class="bn">政策监测</span></button>
@@ -317,6 +326,7 @@ button{font:inherit;color:inherit}
 </header>
 
 <main>
+<div class="load-state" id="loadState" role="status">正在加载监测数据…</div>
 <section id="view-radar" class="page-sec active" aria-label="雷达屏">
   <div class="signal" role="group" aria-label="关键信号">
     <div class="sig"><span class="sig-label">〔 倒计时 〕</span><span class="sig-num acc mono" id="sigCd">–</span><span class="sig-cap">条正在申报 · 30 天内截止</span></div>
@@ -333,7 +343,7 @@ button{font:inherit;color:inherit}
     <button type="button" class="sub-pill" data-goto="zone-wind">听风声<span class="pill-n mono" data-subn="wind"></span></button>
   </nav>
   <section class="zone upd-sec" id="zone-upd" aria-label="更新">
-    <div class="zone-head" role="button" tabindex="0" aria-expanded="true" title="点击折叠 / 展开本区"><span class="zone-no mono">〔 更新 〕</span><h3 class="zone-title">更新</h3><span class="zone-count"><b id="updTotal">–</b> 条</span><span class="zone-chev" aria-hidden="true"></span></div>
+    <div class="zone-head" role="button" tabindex="0" aria-expanded="true" title="点击折叠 / 展开本区"><span class="zone-no mono">〔 更新 〕</span><h2 class="zone-title">更新</h2><span class="zone-count"><b id="updTotal">–</b> 条</span><span class="zone-chev" aria-hidden="true"></span></div>
     <div class="zone-body">
     <p class="zone-tag serif-i">按发现日期逐天分组——哪天被系统抓到的，就进哪天的组，一天一组、绝不混排。和下面按发布日期 14 天内算的「刚出炉」不是一回事。</p>
     <div id="updGroups"></div>
@@ -405,9 +415,15 @@ button{font:inherit;color:inherit}
 </div>
 
 <script>
-const DATA = __DATA_JSON__;
+window.__DATA_PROMISE__ = fetch('data.json').then(function(r){
+  if(!r.ok) throw new Error('data.json HTTP ' + r.status);
+  return r.json();
+});
 </script>
 <script>
+window.__DATA_PROMISE__.then(function(DATA){
+var __ls = document.getElementById('loadState'); if(__ls) __ls.hidden = true;
+try {
 const RM = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 const arts = DATA.articles;
 const srcs = DATA.sources;
@@ -747,7 +763,7 @@ function renderZoneRows(k){
     const prevT = byDate.length ? byDate[0].t : '暂无条目';
     return '<section class="zone" id="zone-' + z.k + '" aria-label="' + z.name + '">'
       + '<div class="zone-head" role="button" tabindex="0" aria-expanded="true" title="点击折叠 / 展开本区"><span class="zone-no mono">〔 ' + ('0' + (i + 1)).slice(-2) + ' 〕</span>'
-      + '<h3 class="zone-title">' + z.name + '</h3>'
+      + '<h2 class="zone-title">' + z.name + '</h2>'
       + '<span class="zone-count"><b>' + zoneCounts[z.k] + '</b> 条</span>'
       + '<span class="zone-chev" aria-hidden="true"></span></div>'
       + '<div class="zone-body"><p class="zone-tag serif-i">' + z.tag + '</p>'
@@ -1125,6 +1141,15 @@ document.addEventListener('keydown', function(e){
   } else if(e.key === 'Escape' && !ovl.hidden){
     closeOverlay();
   }
+});
+} catch(e){ if(window.console) console.error(e); }
+}).catch(function(err){
+  var el = document.getElementById('loadState');
+  if(el){
+    el.hidden = false;
+    el.innerHTML = '监测数据加载失败，可能是网络问题。 <button type="button" class="load-retry" onclick="location.reload()">重新加载</button>';
+  }
+  if(window.console) console.error(err);
 });
 </script>
 </body>
