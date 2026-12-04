@@ -311,6 +311,7 @@ def build_data():
 
 def render_page():
     data, meta = build_data()
+    # 兼容过渡: 旧模板含 __DATA_JSON__ 占位符时仍内嵌数据 (新模板无此占位符, 本行为 no-op, 页面改走 fetch data.json)
     data_json = json.dumps(data, ensure_ascii=False).replace("</", "<\\/")
     today_cn = "%d月%d日" % (int(meta["today"][5:7]), int(meta["today"][8:10]))
     src_summary = "成功 %d 个、失败 %d 个" % (meta["ok_count"], meta["src_total"] - meta["ok_count"]) \
