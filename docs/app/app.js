@@ -6,13 +6,14 @@ const LIB = window.LIB;
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+const DATE_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" });
 function shanghaiToday() {
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(new Date());
+  return DATE_FMT.format(new Date());
 }
 function addDays(dateStr, days) {
   const d = new Date(dateStr + "T00:00:00+08:00");
   d.setDate(d.getDate() + days);
-  return new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" }).format(d);
+  return DATE_FMT.format(d);
 }
 function daysLeft(de, today) {
   const a = new Date(de + "T00:00:00+08:00").getTime();
@@ -371,10 +372,12 @@ function renderMonitor(root) {
 }
 
 /* ================= 政策库 ================= */
-const libState = { q: "", zone: "", family: "", org: "", time: "", upd: "", sort: "urgency", limit: 50 };
+const libState = { q: "", zone: "", family: "", org: "", time: "", upd: "", sort: "urgency", limit: 100 };
 function renderLibrary(root) {
   const today = shanghaiToday();
   const arts = S.data.articles;
+  const zoneCache = new Map();
+  const zoneOf = (a) => { let z = zoneCache.get(a); if (z === undefined) { z = classify(a, today); zoneCache.set(a, z); } return z; };
   root.innerHTML = pageTitle("政策库", "全部 " + arts.length + " 条") +
     '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、机构、栏目、区域、主管部门（Ctrl+K）">' +
     '<div class="filter-panel" id="lib-filters"></div>' +
@@ -382,11 +385,11 @@ function renderLibrary(root) {
     '<div id="lib-list"></div><div id="lib-more" style="margin-top:16px"></div>';
   const qIn = root.querySelector("#lib-q");
   qIn.value = libState.q;
-  qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 50; paintResults(); });
+  qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 100; paintResults(); });
 
   const zoneCounts = new Map(), familyCounts = new Map(), orgCounts = new Map();
   arts.forEach((a) => {
-    const z = classify(a, today); zoneCounts.set(z, (zoneCounts.get(z) || 0) + 1);
+    const z = zoneOf(a); zoneCounts.set(z, (zoneCounts.get(z) || 0) + 1);
     familyCounts.set(a.fm, (familyCounts.get(a.fm) || 0) + 1);
     orgCounts.set(a.o, (orgCounts.get(a.o) || 0) + 1);
   });
@@ -405,7 +408,7 @@ function renderLibrary(root) {
   const mk = (label, key, options, cancellable) => {
     const o = {
       label, value: libState[key], options, cancellable,
-      onChange: (v) => { libState[key] = v; o.value = v; libState.limit = 50; s.refresh(); paintResults(); paintClear(); },
+      onChange: (v) => { libState[key] = v; o.value = v; libState.limit = 100; s.refresh(); paintResults(); paintClear(); },
     };
     const s = buildSingleSelect(o);
     F.appendChild(s); return s;
@@ -435,7 +438,7 @@ function renderLibrary(root) {
     const has = libState.q || libState.zone || libState.family || libState.org || libState.time || libState.upd;
     clearWrap.innerHTML = has ? '<button type="button" class="btn-small">清空全部筛选</button>' : "";
     if (has) clearWrap.querySelector("button").addEventListener("click", () => {
-      Object.assign(libState, { q: "", zone: "", family: "", org: "", time: "", upd: "", limit: 50 });
+      Object.assign(libState, { q: "", zone: "", family: "", org: "", time: "", upd: "", limit: 100 });
       renderLibrary(root);
     });
   }
@@ -443,7 +446,7 @@ function renderLibrary(root) {
     const zoneOrder = new Map(ZONES.map((z, i) => [z.k, i]));
     const rows = arts.filter((a) => {
       if (!matchesQuery(a, libState.q)) return false;
-      if (libState.zone && classify(a, today) !== libState.zone) return false;
+      if (libState.zone && zoneOf(a) !== libState.zone) return false;
       if (libState.family && a.fm !== libState.family) return false;
       if (libState.org && a.o !== libState.org) return false;
       if (libState.time === "7" && !(a.d && a.d >= addDays(today, -7))) return false;
@@ -458,9 +461,9 @@ function renderLibrary(root) {
     rows.sort((x, y) => {
       if (libState.sort === "money") return (y.mm != null ? y.mm : -1) - (x.mm != null ? x.mm : -1);
       if (libState.sort === "date") return byDateDesc(x, y);
-      const zx = zoneOrder.get(classify(x, today)), zy = zoneOrder.get(classify(y, today));
+      const zx = zoneOrder.get(zoneOf(x)), zy = zoneOrder.get(zoneOf(y));
       if (zx !== zy) return zx - zy;
-      if (classify(x, today) === "cd" && x.de && y.de) return daysLeft(x.de, today) - daysLeft(y.de, today);
+      if (zoneOf(x) === "cd" && x.de && y.de) return daysLeft(x.de, today) - daysLeft(y.de, today);
       return byDateDesc(x, y);
     });
     return rows;
@@ -470,8 +473,8 @@ function renderLibrary(root) {
     root.querySelector("#lib-count").textContent = rows.length + " 条" + (libState.zone ? " · " + zoneName(libState.zone) : "");
     root.querySelector("#lib-list").innerHTML = rows.slice(0, libState.limit).map((a) => articleRowHTML(a, today)).join("");
     const more = root.querySelector("#lib-more");
-    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">再显示 50 条（已显示 ' + libState.limit + " / " + rows.length + "）</button>" : "";
-    if (rows.length > libState.limit) more.querySelector("button").addEventListener("click", () => { libState.limit += 50; paintResults(); });
+    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">再显示 100 条（已显示 ' + libState.limit + " / " + rows.length + "）</button>" : "";
+    if (rows.length > libState.limit) more.querySelector("button").addEventListener("click", () => { libState.limit += 100; paintResults(); });
   }
   paintClear();
   paintResults();
