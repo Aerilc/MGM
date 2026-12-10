@@ -1,0 +1,31 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>政策监测与匹配</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Noto+Serif+SC:wght@500;600;700&family=Noto+Sans+SC:wght@400;500;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<div class="layout">
+  <aside class="sidebar">
+    <div class="brand">大麦专精特新服务站</div>
+    <nav class="mainnav" aria-label="主导航" id="nav-desktop"></nav>
+  </aside>
+  <main>
+    <div class="mobile-head">
+      <div class="brand">大麦专精特新服务站</div>
+      <nav aria-label="主导航" id="nav-mobile"></nav>
+    </div>
+    <div id="view"><p class="loading">加载中…</p></div>
+  </main>
+</div>
+<div id="overlay-root"></div>
+<script src="template-data.js"></script>
+<script src="matchLib.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
