@@ -5773,6 +5773,8 @@ window.LIB = (() => {
       ipParts.push(`专利共 ${profile.totalPatents} 件`);
     if (profile.softwareCopyrights != null)
       ipParts.push(`软件著作权 ${profile.softwareCopyrights} 件`);
+    if (profile.standardParticipation && profile.standardParticipation.trim())
+      ipParts.push(`标准参与：${profile.standardParticipation.trim()}`);
     const staff = profile.employees != null ? `${profile.employees} 人${profile.rdStaff != null ? `（其中研发人员 ${profile.rdStaff} 人）` : ""}` : "";
     const rows = [
       { label: "企业名称", value: profile.name },
@@ -5800,6 +5802,9 @@ window.LIB = (() => {
   var W_NS = "http://schemas.openxmlformats.org/wordprocessingml/2006/main";
   var XML_NS = "http://www.w3.org/XML/1998/namespace";
   var DOC_ENTRY = "word/document.xml";
+  var RELS_ENTRY = "word/_rels/document.xml.rels";
+  var R_NS = "http://schemas.openxmlformats.org/officeDocument/2006/relationships";
+  var REL_NS = "http://schemas.openxmlformats.org/package/2006/relationships";
   function kids(el, tag) {
     return Array.from(el.children).filter((c) => c.tagName === tag);
   }
@@ -5856,6 +5861,60 @@ window.LIB = (() => {
       }
       p.appendChild(r);
     });
+  }
+  function insertRPr(doc, rPr, tag, val, beforeTags) {
+    const elx = mk(doc, tag);
+    elx.setAttributeNS(W_NS, "w:val", val);
+    const anchor = Array.from(rPr.children).find((c) => beforeTags.includes(c.tagName));
+    if (anchor)
+      rPr.insertBefore(elx, anchor);
+    else
+      rPr.appendChild(elx);
+  }
+  function setCellLink(doc, tc, text, rid) {
+    const ps = kids(tc, "w:p");
+    let p = ps[0];
+    for (const extra of ps.slice(1))
+      extra.remove();
+    if (!p) {
+      p = mk(doc, "w:p");
+      tc.appendChild(p);
+    }
+    let proto = null;
+    for (const r of kids(p, "w:r")) {
+      const rPr = kid(r, "w:rPr");
+      if (rPr) {
+        proto = rPr.cloneNode(true);
+        break;
+      }
+    }
+    if (!proto) {
+      const pPr = kid(p, "w:pPr");
+      const mark = pPr ? kid(pPr, "w:rPr") : undefined;
+      if (mark)
+        proto = mark.cloneNode(true);
+    }
+    for (const child of Array.from(p.childNodes)) {
+      if (child.tagName !== "w:pPr")
+        child.remove();
+    }
+    const link = mk(doc, "w:hyperlink");
+    link.setAttributeNS(R_NS, "r:id", rid);
+    const r = mk(doc, "w:r");
+    const rPr = proto ? proto.cloneNode(true) : mk(doc, "w:rPr");
+    for (const tag of ["w:color", "w:u"]) {
+      for (const old of kids(rPr, tag))
+        old.remove();
+    }
+    insertRPr(doc, rPr, "w:color", "4A6B4A", ["w:spacing", "w:w", "w:kern", "w:position", "w:sz", "w:szCs", "w:highlight", "w:u", "w:effect", "w:bdr", "w:shd", "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang"]);
+    insertRPr(doc, rPr, "w:u", "single", ["w:effect", "w:bdr", "w:shd", "w:fitText", "w:vertAlign", "w:rtl", "w:cs", "w:em", "w:lang"]);
+    r.appendChild(rPr);
+    const t = mk(doc, "w:t");
+    t.setAttributeNS(XML_NS, "xml:space", "preserve");
+    t.textContent = text;
+    r.appendChild(t);
+    link.appendChild(r);
+    p.appendChild(link);
   }
   function setVMerge(doc, tc, mode) {
     const tcPr = kid(tc, "w:tcPr");
@@ -5940,6 +5999,20 @@ window.LIB = (() => {
       if (value != null)
         setCellText(doc, tcs[1], value);
     }
+    const srcUrls = overrides && overrides.__srcUrls ? overrides.__srcUrls : {};
+    const ridByUrl = new Map();
+    const linkRels = [];
+    const ridFor = (policy) => {
+      const url = srcUrls[policy.key];
+      if (!url)
+        return null;
+      if (!ridByUrl.has(url)) {
+        const rid = "rId" + (1000 + linkRels.length);
+        ridByUrl.set(url, rid);
+        linkRels.push({ rid, url });
+      }
+      return ridByUrl.get(url);
+    };
     let prevDept = null;
     fillRows(sumTbl, included.length, (tcs, i) => {
       const r = included[i];
@@ -5952,7 +6025,11 @@ window.LIB = (() => {
         setCellText(doc, tcs[1], "");
       }
       prevDept = r.policy.dept;
-      setCellText(doc, tcs[2], r.policy.name);
+      const sumRid = ridFor(r.policy);
+      if (sumRid)
+        setCellLink(doc, tcs[2], r.policy.name, sumRid);
+      else
+        setCellText(doc, tcs[2], r.policy.name);
       setCellText(doc, tcs[3], planYear(r, profile));
       setCellText(doc, tcs[4], r.policy.cat);
     });
@@ -5968,12 +6045,20 @@ window.LIB = (() => {
         r.policy.ben
       ];
       vals.forEach((v, j) => {
-        if (tcs[j])
+        if (!tcs[j])
+          return;
+        const detRid = j === 1 ? ridFor(r.policy) : null;
+        if (detRid)
+          setCellLink(doc, tcs[j], v, detRid);
+        else
           setCellText(doc, tcs[j], v);
       });
     });
-    return `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
-` + new XMLSerializer().serializeToString(doc);
+    return {
+      xml: `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+` + new XMLSerializer().serializeToString(doc).replace(/^\s*<\?xml[^>]*\?>\s*/, ""),
+      linkRels
+    };
   }
   var CRC_TABLE = (() => {
     const table = new Uint32Array(256);
@@ -6069,11 +6154,25 @@ window.LIB = (() => {
   function generatePlanDoc(profile, included, overrides = {}) {
     const enc = new TextEncoder;
     const dec = new TextDecoder;
+    const docPart = TEMPLATE_PARTS.find((p) => p.name === DOC_ENTRY);
+    const filled = fillDocumentXml(dec.decode(b64ToBytes(docPart.b64)), profile, included, overrides);
     const parts = TEMPLATE_PARTS.filter((p) => !p.name.endsWith("/")).map((p) => {
       const bytes = b64ToBytes(p.b64);
-      if (p.name === DOC_ENTRY) {
-        const filled = fillDocumentXml(dec.decode(bytes), profile, included, overrides);
-        return { name: p.name, data: enc.encode(filled) };
+      if (p.name === DOC_ENTRY)
+        return { name: p.name, data: enc.encode(filled.xml) };
+      if (p.name === RELS_ENTRY && filled.linkRels.length) {
+        const relDoc = new DOMParser().parseFromString(dec.decode(bytes), "text/xml");
+        const root = relDoc.documentElement;
+        for (const { rid, url } of filled.linkRels) {
+          const rel = relDoc.createElementNS(REL_NS, "Relationship");
+          rel.setAttribute("Id", rid);
+          rel.setAttribute("Type", "http://schemas.openxmlformats.org/officeDocument/2006/relationships/hyperlink");
+          rel.setAttribute("Target", url);
+          rel.setAttribute("TargetMode", "External");
+          root.appendChild(rel);
+        }
+        return { name: p.name, data: enc.encode(`<?xml version="1.0" encoding="UTF-8" standalone="yes"?>
+` + new XMLSerializer().serializeToString(relDoc).replace(/^\s*<\?xml[^>]*\?>\s*/, "")) };
       }
       return { name: p.name, data: bytes };
     });
