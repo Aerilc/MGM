@@ -214,6 +214,7 @@ select.input {
 .stepnav button.active { background: var(--accent); color: var(--on-accent); font-weight: 500; box-shadow: 0 8px 24px rgba(74,107,74,0.25); }
 
 /* ---------- match rows ---------- */
+.heldback { margin-top: 32px; border: 1px solid var(--border); border-radius: 16px; padding: 16px; background: var(--surface); }
 .mrow { border-bottom: 1px solid var(--border); border-radius: 16px; padding: 14px 12px; transition: all 0.3s; }
 .mrow:hover { background: var(--surface); box-shadow: 0 8px 28px rgba(44,62,45,0.06); }
 .mrow-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
