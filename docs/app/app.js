@@ -990,6 +990,7 @@ function findPolicy(article) {
 }
 const evalState = { q: "", level: "", expanded: new Set(), selected: null };
 function renderSelfEval(root) {
+  if (qualState.mode === "qual") { renderQualEval(root); return; }
   const today = shanghaiToday();
   const profile = S.profile;
   if (evalState.selected) { renderSelfEvalDetail(root, evalState.selected, today); return; }
@@ -1015,6 +1016,7 @@ function renderSelfEval(root) {
   });
   let h = pageTitle("资质自评", "现在可以申报的政策共 " + open.length + " 条，来自政策监测的在申报项目，监测更新后这里自动增减。点开一条，按它的条件逐条自评。");
   root.innerHTML = h;
+  root.appendChild(qualModeToggle());
   const q = el('<input class="input search-input" aria-label="搜索在申报政策" placeholder="搜索政策、区域、主管部门">');
   q.value = evalState.q;
   q.addEventListener("input", () => {
@@ -1226,6 +1228,691 @@ function renderSelfEvalDetail(root, selected, today) {
   }
   verdictBox.className = "verdict";
   paintVerdict();
+}
+
+/* ================= 资质自评（按资质） ================= */
+const LS_QUAL = "damai.selfeval.v1";
+function loadQualValues() {
+  try {
+    const raw = JSON.parse(localStorage.getItem(LS_QUAL) || "null");
+    return {
+      gaoxin: (raw && raw.gaoxin) || {},
+      zhuanjing: (raw && raw.zhuanjing) || {},
+      kexiao: (raw && raw.kexiao) || {},
+    };
+  } catch (e) { return { gaoxin: {}, zhuanjing: {}, kexiao: {} }; }
+}
+const qualState = { mode: "qual", tab: "gaoxin", values: loadQualValues() };
+function saveQualValues() { try { localStorage.setItem(LS_QUAL, JSON.stringify(qualState.values)); } catch (e) {} }
+
+/*QUAL-LOGIC-START*/
+/* 三套资质自评判定逻辑（纯函数，可独立实测）
+   高新：国科发火〔2016〕32号＋工作指引（国科发火〔2016〕195号）创新能力评价表
+   专精特新中小：工信部企业〔2026〕2号附件1六项；评价指标体系暂按企业〔2022〕63号附件2十三项实现
+   科技型中小：国科发政〔2017〕115号评价指标与直通车 */
+function qFilled(v) { return v !== null && v !== undefined && v !== ""; }
+function qNum(v) { return qFilled(v) && !isNaN(Number(v)) ? Number(v) : null; }
+function qPct(x) { return (Math.round(x * 10) / 10) + "%"; }
+function qItem(name, status, detail, suggestion) {
+  return { name: name, status: status, detail: detail || "", suggestion: suggestion || "" };
+}
+function qCombine(subs) {
+  if (subs.indexOf("fail") > -1) return "fail";
+  if (subs.indexOf("unknown") > -1) return "unknown";
+  return "pass";
+}
+function qConclude(items, filled, minFilled) {
+  const fails = items.filter((i) => i.status === "fail");
+  const unknowns = items.filter((i) => i.status === "unknown");
+  const hardPass = items.filter((i) => i.status === "pass").length;
+  let kind, headline, reason;
+  if (fails.length) {
+    kind = "fail"; headline = "暂不具备申报条件";
+    reason = "有 " + fails.length + " 项不达标：" + fails.map((i) => i.name).join("、") + "。";
+  } else if (filled < minFilled) {
+    kind = "unknown"; headline = "信息不足，暂不能确认";
+    reason = "已填 " + filled + " 项，至少填 " + minFilled + " 项才出结论，继续填写。";
+  } else if (unknowns.length) {
+    kind = "unknown"; headline = "还不能确认";
+    reason = "已填信息未发现不达标项，但还有 " + unknowns.length + " 项待确认，补齐后才能下结论。";
+  } else {
+    kind = "pass"; headline = "具备申报条件";
+    reason = "按已填信息，各项条件均达标。";
+  }
+  return { kind: kind, headline: headline, reason: reason, hardPass: hardPass, hardTotal: items.length };
+}
+function qScoreStatus(floor, ceil, threshold) {
+  if (floor >= threshold) return "pass";
+  if (ceil < threshold) return "fail";
+  return "unknown";
+}
+/* 分档取分：value 为空返回 {floor:0, ceil:max}；bands 为 [下限, 分值] 降序 */
+function qBand(value, bands, max) {
+  if (value === null || value === undefined) return { floor: 0, ceil: max };
+  for (const b of bands) if (value >= b[0]) return { floor: b[1], ceil: b[1] };
+  return { floor: 0, ceil: 0 };
+}
+function qSelectScore(value, map, max) {
+  if (!qFilled(value) || !(value in map)) return { floor: 0, ceil: max };
+  return { floor: map[value], ceil: map[value] };
+}
+function qSumComps(comps) {
+  return {
+    floor: comps.reduce((s, c) => s + c.floor, 0),
+    ceil: comps.reduce((s, c) => s + c.ceil, 0),
+  };
+}
+
+/* ---------- 高新技术企业 ---------- */
+function evalGaoxin(v) {
+  const items = [];
+  const regYears = qNum(v.regYears), ip1 = qNum(v.ip1), ip2 = qNum(v.ip2);
+  const staff = qNum(v.staffTotal), tech = qNum(v.techStaff), sales = qNum(v.sales);
+  const rd3y = qNum(v.rd3y), domestic = qNum(v.rdDomesticPct), hiIncome = qNum(v.hiIncome);
+  items.push(qItem("注册成立1年以上",
+    regYears === null ? "unknown" : regYears >= 1 ? "pass" : "fail",
+    regYears === null ? "未填注册成立年数" : "注册成立 " + regYears + " 年，要求 ≥1 年",
+    "注册满1年后可申报；不满1年先按高新条件培育知识产权和研发归集。"));
+  let ipOwnStatus, ipOwnDetail;
+  if (ip1 === null && ip2 === null) { ipOwnStatus = "unknown"; ipOwnDetail = "未填知识产权件数"; }
+  else if ((ip1 !== null && ip1 >= 1) || (ip2 !== null && ip2 >= 5)) {
+    ipOwnStatus = "pass";
+    ipOwnDetail = "Ⅰ类 " + (ip1 === null ? "未填" : ip1 + " 件") + "、Ⅱ类 " + (ip2 === null ? "未填" : ip2 + " 件") + "，要求Ⅰ类 ≥1 件或Ⅱ类 ≥5 件";
+  } else if (ip1 !== null && ip2 !== null) {
+    ipOwnStatus = "fail";
+    ipOwnDetail = "Ⅰ类 " + ip1 + " 件、Ⅱ类 " + ip2 + " 件，要求Ⅰ类 ≥1 件或Ⅱ类 ≥5 件";
+  } else { ipOwnStatus = "unknown"; ipOwnDetail = "知识产权只填了一类，另一类补上才能判定"; }
+  items.push(qItem("拥有核心知识产权", ipOwnStatus, ipOwnDetail,
+    "优先自主申请发明专利；Ⅱ类知识产权在高新申报中仅限使用一次，受让的要留变更证明。"));
+  items.push(qItem("技术属于国家重点支持领域",
+    v.field === "yes" ? "pass" : v.field === "no" ? "fail" : "unknown",
+    v.field === "yes" ? "主要产品技术属于《国家重点支持的高新技术领域》" : v.field === "no" ? "主要产品技术不属于重点支持领域" : "未确认技术领域归属",
+    "对照《国家重点支持的高新技术领域》目录核对主要产品技术归属，申报时要写清对应领域。"));
+  let techStatus = "unknown", techDetail = "未填职工总数或科技人员数";
+  if (staff !== null && tech !== null && staff > 0) {
+    const r = tech / staff * 100;
+    techStatus = r >= 10 ? "pass" : "fail";
+    techDetail = "科技人员 " + tech + " 人 / 职工 " + staff + " 人 = " + qPct(r) + "，要求 ≥10%";
+  }
+  items.push(qItem("科技人员占比≥10%", techStatus, techDetail,
+    "科技人员须累计实际工作183天以上；占比不足可通过招聘或规范研发人员认定口径补齐。"));
+  let rdStatus = "unknown", rdDetail = "未填上年度销售收入或近三年研发费用总额";
+  if (sales !== null && rd3y !== null && sales > 0) {
+    const ratio = (rd3y / 3) / sales * 100;
+    const line = sales <= 5000 ? 5 : sales <= 20000 ? 4 : 3;
+    rdStatus = ratio >= line ? "pass" : "fail";
+    rdDetail = "年均研发费用约 " + Math.round(rd3y / 3) + " 万元 / 上年度销售收入 " + sales + " 万元 = " + qPct(ratio) +
+      "，销售收入" + (sales <= 5000 ? "≤5000万" : sales <= 20000 ? "5000万–2亿" : ">2亿") + "档要求 ≥" + line + "%（按年均估算，正式申报按近三年汇总口径）";
+  }
+  items.push(qItem("研发费用占比达标", rdStatus, rdDetail,
+    "研发费用要按专项审计口径归集；占比差一点的，先核对人员人工、直接投入等可归集科目有没有漏。"));
+  items.push(qItem("境内研发占比≥60%",
+    domestic === null ? "unknown" : domestic >= 60 ? "pass" : "fail",
+    domestic === null ? "未填境内研发占比" : "境内研发占比 " + domestic + "%，要求 ≥60%",
+    "委托境外研发的费用要控制在总研发费用的40%以内。"));
+  let hiStatus = "unknown", hiDetail = "未填高新技术产品收入或销售收入";
+  if (hiIncome !== null && sales !== null && sales > 0) {
+    const r = hiIncome / sales * 100;
+    hiStatus = r >= 60 ? "pass" : "fail";
+    hiDetail = "高新技术产品收入 " + hiIncome + " 万元 / 销售收入 " + sales + " 万元 = " + qPct(r) + "，要求 ≥60%（正式申报以同期总收入为分母）";
+  }
+  items.push(qItem("高新技术产品收入占比≥60%", hiStatus, hiDetail,
+    "高新产品收入要能对应到知识产权和主要产品，收入归类口径提前和审计机构对齐。"));
+  items.push(qItem("无重大事故或严重环境违法",
+    v.accident === "none" ? "pass" : v.accident === "yes" ? "fail" : "unknown",
+    v.accident === "none" ? "申请认定前一年内未发生重大安全、重大质量事故或严重环境违法" :
+      v.accident === "yes" ? "申请认定前一年内发生过重大安全、重大质量事故或严重环境违法" : "未确认事故与环境违法情况",
+    "发生过重大事故或严重环境违法的，须满一年后再申报。"));
+  /* 创新能力评价（工作指引评分表，档位取区间中上值） */
+  const ipAdvance = qSelectScore(v.ipAdvance, { high: 8, higher: 6, mid: 4, low: 2, none: 0 }, 8);
+  const ipSupport = qSelectScore(v.ipSupport, { strong: 8, stronger: 6, mid: 4, weak: 2, none: 0 }, 8);
+  let ipCount;
+  if (ip1 === null && ip2 === null) ipCount = { floor: 0, ceil: 8 };
+  else {
+    const f = (ip1 !== null && ip1 >= 1) ? 8 : (ip2 !== null && ip2 >= 5) ? 6 : (ip2 !== null && ip2 >= 3) ? 4 : (ip2 !== null && ip2 >= 1) ? 2 : 0;
+    let c = f;
+    if (ip1 === null) c = 8;
+    else if (ip1 < 1 && ip2 === null) c = Math.max(c, 6);
+    ipCount = { floor: f, ceil: c };
+  }
+  const ipObtain = qSelectScore(v.ipObtain, { self: 6, mix: 4, transfer: 3, none: 0 }, 6);
+  const stdBonus = qSelectScore(v.stdParticipate, { yes: 2, no: 0 }, 2);
+  const ipRaw = qSumComps([ipAdvance, ipSupport, ipCount, ipObtain, stdBonus]);
+  const ipScore = { floor: Math.min(30, ipRaw.floor), ceil: Math.min(30, ipRaw.ceil) };
+  const transformCount = qNum(v.transformCount);
+  const transform = transformCount === null ? { floor: 0, ceil: 30 }
+    : qBand(transformCount / 3, [[5, 28], [4, 22], [3, 16], [2, 10], [1, 4], [0.01, 2]], 30);
+  const ORG_W = { system: 6, institute: 6, incentive: 4, talent: 4 };
+  let org;
+  if (!Array.isArray(v.orgMgmt)) org = { floor: 0, ceil: 20 };
+  else { const s = v.orgMgmt.reduce((sum, k) => sum + (ORG_W[k] || 0), 0); org = { floor: s, ceil: s }; }
+  const growthBands = [[35, 10], [25, 8], [15, 6], [5, 4], [0.01, 2]];
+  const growthOf = (val) => {
+    if (!qFilled(val)) return { floor: 0, ceil: 10 };
+    const map = { g35: 10, g25: 8, g15: 6, g5: 4, g0: 2, gneg: 0 };
+    return val in map ? { floor: map[val], ceil: map[val] } : { floor: 0, ceil: 10 };
+  };
+  const growth = qSumComps([growthOf(v.netAssetGrowth), growthOf(v.salesGrowth)]);
+  const total = qSumComps([ipScore, transform, org, growth]);
+  items.push(qItem("创新能力评价≥71分", qScoreStatus(total.floor, total.ceil, 71),
+    "知识产权 " + ipScore.floor + "/30、成果转化 " + transform.floor + "/30、组织管理 " + org.floor + "/20、成长性 " + growth.floor + "/20，合计 " + total.floor + " 分" +
+      (total.ceil > total.floor ? "（未填项补齐后最高 " + total.ceil + " 分）" : "") + "，要求 ≥71 分",
+    "短板先补成果转化项数和组织管理制度材料，这两项是申报材料里最容易做实的。"));
+  return { items: items, score: { label: "创新能力评价", floor: total.floor, ceil: total.ceil, max: 100, threshold: 71 } };
+}
+
+/* ---------- 专精特新中小企业（企业〔2026〕2号附件1六项） ---------- */
+function evalZhuanjing(v) {
+  const items = [];
+  const nicheYears = qNum(v.nicheYears), revenue = qNum(v.revenue), equity = qNum(v.equityFinancing);
+  const mainRatio = qNum(v.mainRatio), debtRatio = qNum(v.debtRatio);
+  const revenuePrev = qNum(v.revenuePrev), rd = qNum(v.rd), rdPrev = qNum(v.rdPrev);
+  const ip1 = qNum(v.ip1);
+  /* ① 称号 + 细分市场年限 */
+  const titleStatus = (t) => t === "yes" ? "pass" : t === "no" ? "fail" : "unknown";
+  const nicheStatus = nicheYears === null ? "unknown" : nicheYears >= 3 ? "pass" : "fail";
+  items.push(qItem("称号与细分市场年限",
+    qCombine([titleStatus(v.titleTech), titleStatus(v.titleInnov), nicheStatus]),
+    "科技型中小企业称号：" + (v.titleTech === "yes" ? "已获" : v.titleTech === "no" ? "未获" : "未确认") +
+      "；创新型中小企业称号：" + (v.titleInnov === "yes" ? "已获" : v.titleInnov === "no" ? "未获" : "未确认") +
+      "；从事特定细分市场 " + (nicheYears === null ? "未填" : nicheYears + " 年") + "，要求两称号齐备且年限 ≥3 年",
+    "称号没齐的先补科技型、创新型评价；细分市场年限按截至上年末算，不满3年等年限到了再报。"));
+  /* ② 营收/融资 + 主营占比 + 负债率 */
+  let revStatus, revDetail;
+  if (revenue !== null && revenue >= 1500) { revStatus = "pass"; revDetail = "上年度营业收入 " + revenue + " 万元 ≥1500 万元"; }
+  else if (equity !== null && equity >= 2000) { revStatus = "pass"; revDetail = "近两年新增股权融资实缴 " + equity + " 万元 ≥2000 万元（营收替代通道）"; }
+  else if (revenue !== null && equity !== null) { revStatus = "fail"; revDetail = "营收 " + revenue + " 万元、股权融资实缴 " + equity + " 万元，均未达1500万/2000万线"; }
+  else if (revenue !== null) { revStatus = "unknown"; revDetail = "营收 " + revenue + " 万元未达1500万元，股权融资实缴未填，替代通道待确认"; }
+  else { revStatus = "unknown"; revDetail = "未填营业收入"; }
+  const mainStatus = mainRatio === null ? "unknown" : mainRatio >= 80 ? "pass" : "fail";
+  const debtStatus = debtRatio === null ? "unknown" : debtRatio <= 80 ? "pass" : "fail";
+  items.push(qItem("营收、主营占比与资产负债率",
+    qCombine([revStatus, mainStatus, debtStatus]),
+    revDetail + "；主营业务收入占比 " + (mainRatio === null ? "未填" : mainRatio + "%") + "，要求 ≥80%" +
+      "；资产负债率 " + (debtRatio === null ? "未填" : debtRatio + "%") + "，要求 ≤80%",
+    "主营占比和负债率是硬线，申报前一年就要注意收入结构和负债水平。"));
+  /* ③ 近两年研发 */
+  const rdYear = (rdAmt, revAmt, label) => {
+    if (rdAmt === null || revAmt === null || revAmt <= 0) return { status: "unknown", detail: label + "研发费用或营收未填" };
+    const r = rdAmt / revAmt * 100;
+    const ok = rdAmt >= 100 && r >= 3;
+    return { status: ok ? "pass" : "fail", detail: label + "研发费用 " + rdAmt + " 万元、占营收 " + qPct(r) + "，要求每年 ≥100 万元且占比 ≥3%" };
+  };
+  const rdY1 = rdYear(rd, revenue, "上年度"), rdY2 = rdYear(rdPrev, revenuePrev, "前年");
+  items.push(qItem("近两年研发投入", qCombine([rdY1.status, rdY2.status]),
+    rdY1.detail + "；" + rdY2.detail,
+    "两年都要达标，研发费用归集口径提前与审计对齐，差一年就顺延一年申报。"));
+  /* ④ 知识产权 */
+  let ipStatus, ipDetail;
+  if (qFilled(v.ipExempt) && v.ipExempt !== "none") {
+    ipStatus = "unknown";
+    ipDetail = "已选择豁免情形，该项不按常规考察，需核对豁免材料" +
+      (v.ipExempt === "standard" ? "（主导制定标准是否在2026版豁免范围内，请向认定部门核对）" : "");
+  } else if (ip1 === null) { ipStatus = "unknown"; ipDetail = "未填与主导产品相关的Ⅰ类知识产权件数"; }
+  else if (ip1 < 1) { ipStatus = "fail"; ipDetail = "Ⅰ类知识产权 " + ip1 + " 项，要求 ≥1 项（不含转入、权利人排名前三）"; }
+  else if (v.ipApplied === "yes") { ipStatus = "pass"; ipDetail = "Ⅰ类知识产权 " + ip1 + " 项且已实际应用并产生经济效益"; }
+  else if (v.ipApplied === "no") { ipStatus = "fail"; ipDetail = "Ⅰ类知识产权 " + ip1 + " 项，但尚未实际应用产生经济效益"; }
+  else { ipStatus = "unknown"; ipDetail = "Ⅰ类知识产权 " + ip1 + " 项，是否已实际应用未确认"; }
+  items.push(qItem("Ⅰ类知识产权与实际应用", ipStatus, ipDetail,
+    "转入的Ⅰ类知识产权不算、权利人须排名前三；没有的优先自主申请发明专利，或走省部级科技奖励、研发机构豁免。"));
+  /* ⑤ 市占率 */
+  const shareMap = { leading: "pass", front: "pass", mid: "unknown", low: "fail" };
+  items.push(qItem("主导产品市场占有率与知名度",
+    shareMap[v.marketShare] || "unknown",
+    v.marketShare === "leading" ? "主导产品市占率领先且知名度高" :
+      v.marketShare === "front" ? "主导产品市占率较为靠前、有知名度影响力" :
+      v.marketShare === "mid" ? "市占率中等，是否达到「较为靠前」需佐证材料支撑" :
+      v.marketShare === "low" ? "市占率偏低" : "未填市场占有率情况",
+    "市占率可用行业协会证明、第三方报告或龙头企业配套合同佐证，提前准备。"));
+  /* ⑥ 评价得分（指标体系逐项算分） */
+  const mainGrowth = qNum(v.mainGrowth), netMargin = qNum(v.netMargin);
+  const staffTotal = qNum(v.staffTotal), rdStaff = qNum(v.rdStaff);
+  const prof = qSumComps([
+    qBand(mainRatio, [[80, 5], [70, 3], [60, 1]], 5),
+    qBand(mainGrowth, [[10, 10], [8, 8], [6, 6], [4, 4], [0, 2]], 10),
+    nicheYears === null ? { floor: 0, ceil: 5 } : { floor: Math.min(5, Math.floor(nicheYears / 2)), ceil: Math.min(5, Math.floor(nicheYears / 2)) },
+    qSelectScore(v.fieldType, { breakthrough: 5, sixbase: 3, none: 0 }, 5),
+  ]);
+  let quality;
+  if (!Array.isArray(v.qualityMgmt)) quality = { floor: 0, ceil: 5 };
+  else { const s = Math.min(5, v.qualityMgmt.length * 3); quality = { floor: s, ceil: s }; }
+  const refined = qSumComps([
+    qSelectScore(v.digitalLevel, { l3: 5, l2: 3, l1: 0 }, 5),
+    quality,
+    qBand(netMargin, [[10, 10], [8, 8], [6, 6], [4, 4], [2, 2]], 10),
+    debtRatio === null ? { floor: 0, ceil: 5 }
+      : { floor: debtRatio <= 50 ? 5 : debtRatio <= 60 ? 3 : debtRatio <= 70 ? 1 : 0,
+          ceil: debtRatio <= 50 ? 5 : debtRatio <= 60 ? 3 : debtRatio <= 70 ? 1 : 0 },
+  ]);
+  const feature = qSumComps([
+    qSelectScore(v.featureListing, { listed: 5, accepted: 4, neeq: 3, signed: 2, board: 1, none: 0 }, 5),
+    qSelectScore(v.featureTransform, { good: 5, mid: 3, weak: 1, none: 0 }, 5),
+    qSelectScore(v.featureContest, { good: 5, mid: 3, weak: 1, none: 0 }, 5),
+  ]);
+  let rdInvest;
+  if (rd === null) rdInvest = { floor: 0, ceil: 10 };
+  else {
+    const amtScore = rd >= 500 ? 10 : rd >= 400 ? 8 : rd >= 300 ? 6 : rd >= 200 ? 4 : rd >= 100 ? 2 : 0;
+    if (revenue !== null && revenue > 0) {
+      const r = rd / revenue * 100;
+      const ratioScore = r >= 10 ? 10 : r >= 8 ? 8 : r >= 6 ? 6 : r >= 4 ? 4 : r >= 3 ? 2 : 0;
+      const s = Math.max(amtScore, ratioScore);
+      rdInvest = { floor: s, ceil: s };
+    } else rdInvest = { floor: amtScore, ceil: 10 };
+  }
+  let rdStaffRatio;
+  if (rdStaff === null || staffTotal === null || staffTotal <= 0) rdStaffRatio = { floor: 0, ceil: 5 };
+  else {
+    const r = rdStaff / staffTotal * 100;
+    const s = r >= 20 ? 5 : r >= 10 ? 3 : r >= 5 ? 1 : 0;
+    rdStaffRatio = { floor: s, ceil: s };
+  }
+  const innovation = qSumComps([
+    qSelectScore(v.ipLevel, { highValue: 10, selfIp1: 8, ip1: 6, ip2: 2, none: 0 }, 10),
+    rdInvest,
+    rdStaffRatio,
+    qSelectScore(v.rdOrgLevel, { national: 10, provincial: 8, city: 4, below: 2, none: 0 }, 10),
+  ]);
+  const total = qSumComps([prof, refined, feature, innovation]);
+  items.push(qItem("评价得分≥50分", qScoreStatus(total.floor, total.ceil, 50),
+    "专业化 " + prof.floor + "/25、精细化 " + refined.floor + "/25、特色化 " + feature.floor + "/15、创新能力 " + innovation.floor + "/35，合计 " + total.floor + " 分" +
+      (total.ceil > total.floor ? "（未填指标补齐后最高 " + total.ceil + " 分）" : "") + "，要求 ≥50 分",
+    "评价分靠逐项指标累积，先看哪类指标丢分最多，数字化水平、质量管理认证、研发机构级别是常见补分项。"));
+  return { items: items, score: { label: "评价得分", floor: total.floor, ceil: total.ceil, max: 100, threshold: 50 } };
+}
+
+/* ---------- 科技型中小企业 ---------- */
+function evalKexiao(v) {
+  const items = [];
+  const staff = qNum(v.staffTotal), sales = qNum(v.sales), assets = qNum(v.assets);
+  const tech = qNum(v.techStaff), rd = qNum(v.rd), cost = qNum(v.cost);
+  const ip1 = qNum(v.ip1), ip2 = qNum(v.ip2);
+  const capItem = (name, val, cap, unit) => qItem(name,
+    val === null ? "unknown" : val <= cap ? "pass" : "fail",
+    val === null ? "未填" : val + " " + unit + "，要求 ≤" + cap + " " + unit,
+    "超过规模上限的不能按科技型中小企业评价，可转看高新、专精特新梯度。");
+  items.push(capItem("职工总数≤500人", staff, 500, "人"));
+  items.push(capItem("年销售收入≤2亿元", sales, 20000, "万元"));
+  items.push(capItem("资产总额≤2亿元", assets, 20000, "万元"));
+  items.push(qItem("不属禁止、限制或淘汰类",
+    v.forbidden === "no" ? "pass" : v.forbidden === "yes" ? "fail" : "unknown",
+    v.forbidden === "no" ? "产品（服务）不属于禁止、限制或淘汰类" :
+      v.forbidden === "yes" ? "产品（服务）属于禁止、限制或淘汰类" : "未确认行业类别",
+    "对照产业结构调整指导目录核对主营业务是否在禁止、限制、淘汰类。"));
+  items.push(qItem("无重大事故、严重违法或严重失信",
+    v.accident === "none" ? "pass" : v.accident === "yes" ? "fail" : "unknown",
+    v.accident === "none" ? "申请评价前一年内未发生重大安全、重大质量事故、严重环境违法或严重失信" :
+      v.accident === "yes" ? "申请评价前一年内发生过重大事故、严重环境违法或严重失信" : "未确认事故与失信情况",
+    "发生过重大事故或严重失信的，须满一年后再评价入库。"));
+  /* 三项积分 */
+  let techScore;
+  if (tech === null || staff === null || staff <= 0) techScore = { floor: 0, ceil: 20, known: false };
+  else {
+    const r = tech / staff * 100;
+    const s = r >= 30 ? 20 : r >= 25 ? 16 : r >= 20 ? 12 : r >= 15 ? 8 : r >= 10 ? 4 : 0;
+    techScore = { floor: s, ceil: s, known: true };
+  }
+  let rdScore;
+  const rdBandSales = (r) => r >= 6 ? 50 : r >= 5 ? 40 : r >= 4 ? 30 : r >= 3 ? 20 : r >= 2 ? 10 : 0;
+  const rdBandCost = (r) => r >= 30 ? 50 : r >= 25 ? 40 : r >= 20 ? 30 : r >= 15 ? 20 : r >= 10 ? 10 : 0;
+  if (rd === null) rdScore = { floor: 0, ceil: 50 };
+  else {
+    const parts = [];
+    if (sales !== null && sales > 0) parts.push(rdBandSales(rd / sales * 100));
+    if (cost !== null && cost > 0) parts.push(rdBandCost(rd / cost * 100));
+    if (!parts.length) rdScore = { floor: 0, ceil: 50 };
+    else {
+      const f = Math.max.apply(null, parts);
+      const bothKnown = sales !== null && cost !== null;
+      rdScore = { floor: f, ceil: bothKnown ? f : 50 };
+    }
+  }
+  let ipScore;
+  if (ip1 === null && ip2 === null) ipScore = { floor: 0, ceil: 30 };
+  else {
+    const f = (ip1 !== null && ip1 >= 1) ? 30 : (ip2 !== null && ip2 >= 4) ? 24 : (ip2 !== null && ip2 >= 3) ? 18 :
+      (ip2 !== null && ip2 >= 2) ? 12 : (ip2 !== null && ip2 >= 1) ? 6 : 0;
+    let c = f;
+    if (ip1 === null) c = 30;
+    else if (ip1 < 1 && ip2 === null) c = Math.max(c, 24);
+    ipScore = { floor: f, ceil: c };
+  }
+  const total = qSumComps([techScore, rdScore, ipScore]);
+  const fastOk = qFilled(v.fastTrack) && v.fastTrack !== "none";
+  if (fastOk) {
+    items.push(qItem("直通车条件", "pass",
+      "满足直通车条件（" + ({ gaoxin: "有效期内高新技术企业证书", award: "近五年国家级科技奖励前三", institute: "省部级以上研发机构", standard: "近五年主导制定国际、国家或行业标准" }[v.fastTrack] || "") +
+        "），规模与合规硬线全过即可直接确认，不受综合分限制",
+      ""));
+  }
+  let scoreStatus;
+  if (fastOk) scoreStatus = "pass";
+  else if (techScore.known && techScore.floor === 0) scoreStatus = "fail";
+  else if (total.floor >= 60 && techScore.known && techScore.floor > 0) scoreStatus = "pass";
+  else if (total.ceil < 60) scoreStatus = "fail";
+  else scoreStatus = "unknown";
+  items.push(qItem("综合评价≥60分且科技人员分不为0", scoreStatus,
+    "科技人员 " + techScore.floor + "/20、研发投入 " + rdScore.floor + "/50、科技成果 " + ipScore.floor + "/30，合计 " + total.floor + " 分" +
+      (total.ceil > total.floor ? "（未填项补齐后最高 " + total.ceil + " 分）" : "") +
+      (fastOk ? "；已满足直通车，分数不作限制" : "，要求 ≥60 分且科技人员分不为0"),
+    "科技人员占比低于10%该项为0分、直接不通过；研发投入占销售收入6%或占成本费用30%可拿满50分。"));
+  return { items: items, score: { label: "综合评价得分", floor: total.floor, ceil: total.ceil, max: 100, threshold: 60 } };
+}
+/*QUAL-LOGIC-END*/
+
+/* ---------- 字段定义（prefill 从企业档案带入，writeBack 回存同名字段） ---------- */
+const Q_YNU = [
+  { value: "", label: "请选择" }, { value: "yes", label: "是" },
+  { value: "no", label: "否" }, { value: "unknown", label: "不确定" },
+];
+const Q_GROWTH_OPTS = [
+  { value: "", label: "请选择" }, { value: "g35", label: "≥35%" },
+  { value: "g25", label: "25%–35%" }, { value: "g15", label: "15%–25%" },
+  { value: "g5", label: "5%–15%" }, { value: "g0", label: "0–5%" },
+  { value: "gneg", label: "负增长" },
+];
+const qPf = {
+  employees: (p) => p.employees,
+  revenue: (p) => p.revenue,
+  rdExpense: (p) => p.rdExpense,
+  rdStaff: (p) => p.rdStaff,
+  invention: (p) => p.inventionPatents,
+  ip2est: (p) => (p.totalPatents != null || p.softwareCopyrights != null)
+    ? Math.max(0, (p.totalPatents || 0) - (p.inventionPatents || 0)) + (p.softwareCopyrights || 0) : null,
+  regYears: (p) => p.foundedYear ? Math.max(0, Number(shanghaiToday().slice(0, 4)) - p.foundedYear) : null,
+  qual: (name) => (p) => (p.qualifications || []).indexOf(name) > -1 ? "yes" : null,
+};
+const QUAL_DEFS = {
+  gaoxin: {
+    label: "高新技术企业",
+    basis: "《高新技术企业认定管理办法》（国科发火〔2016〕32号）及工作指引",
+    minFilled: 8,
+    evaluate: evalGaoxin,
+    fields: [
+      { key: "regYears", label: "注册成立年数（年）", type: "num", hint: "要求注册成立1年以上", prefill: qPf.regYears },
+      { key: "ip1", label: "Ⅰ类知识产权件数（件）", type: "num", hint: "发明专利等；已按档案「已授权发明专利」预填，可改", prefill: qPf.invention },
+      { key: "ip2", label: "Ⅱ类知识产权件数（件）", type: "num", hint: "实用新型、外观、软件著作权（不含商标），仅限使用一次；已按档案估算预填，可改", prefill: qPf.ip2est },
+      { key: "field", label: "主要产品技术是否属于国家重点支持的高新技术领域", type: "select", options: Q_YNU },
+      { key: "staffTotal", label: "职工总数（人）", type: "num", prefill: qPf.employees, writeBack: "employees" },
+      { key: "techStaff", label: "科技人员数（人）", type: "num", hint: "要求占职工总数 ≥10%；已按档案「研发人员」预填，科技人员口径更宽，请核对", prefill: qPf.rdStaff },
+      { key: "sales", label: "上年度销售收入（万元）", type: "num", prefill: qPf.revenue, writeBack: "revenue" },
+      { key: "rd3y", label: "近三年研发费用总额（万元）", type: "num", hint: "占比按年均研发费用与上年度销售收入估算；分档线 5%/4%/3%" },
+      { key: "rdDomesticPct", label: "研发费用中境内发生占比（%）", type: "num", hint: "要求 ≥60%" },
+      { key: "hiIncome", label: "上年度高新技术产品（服务）收入（万元）", type: "num", hint: "要求占同期总收入 ≥60%" },
+      { key: "transformCount", label: "近三年科技成果转化项数（项）", type: "num", hint: "按年平均数评分：年均≥5项25–30分，逐档递减" },
+      { key: "ipAdvance", label: "知识产权技术的先进程度", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "high", label: "高" }, { value: "higher", label: "较高" },
+        { value: "mid", label: "一般" }, { value: "low", label: "较低" }, { value: "none", label: "无" } ] },
+      { key: "ipSupport", label: "知识产权对主要产品的核心支持作用", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "strong", label: "强" }, { value: "stronger", label: "较强" },
+        { value: "mid", label: "一般" }, { value: "weak", label: "较弱" }, { value: "none", label: "无" } ] },
+      { key: "ipObtain", label: "知识产权获得方式", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "self", label: "以自主研发为主" },
+        { value: "mix", label: "自主研发与受让结合" }, { value: "transfer", label: "以受让、受赠、并购为主" },
+        { value: "none", label: "暂无知识产权" } ] },
+      { key: "stdParticipate", label: "是否参与编制国家标准、行业标准、检测方法或技术规范", type: "select", hint: "知识产权加分项，最高 +2 分", options: [
+        { value: "", label: "请选择" }, { value: "yes", label: "是" }, { value: "no", label: "否" } ] },
+      { key: "orgMgmt", label: "研究开发组织管理水平（勾选已建立的）", type: "checks", options: [
+        { value: "system", label: "研发组织管理制度、研发投入核算体系、研发费用辅助账" },
+        { value: "institute", label: "内部研发机构及科研条件、产学研合作" },
+        { value: "incentive", label: "科技成果转化组织实施与激励奖励制度、开放式创新创业平台" },
+        { value: "talent", label: "科技人员培养进修、职工技能培训、优秀人才引进、人才绩效评价奖励制度" } ] },
+      { key: "netAssetGrowth", label: "净资产增长率", type: "select", options: Q_GROWTH_OPTS },
+      { key: "salesGrowth", label: "销售收入增长率", type: "select", options: Q_GROWTH_OPTS },
+      { key: "accident", label: "申请认定前一年内是否发生重大安全、重大质量事故或严重环境违法", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "none", label: "没有" },
+        { value: "yes", label: "有" }, { value: "unknown", label: "不确定" } ] },
+    ],
+  },
+  zhuanjing: {
+    label: "专精特新中小企业",
+    basis: "工信部《优质中小企业梯度培育管理办法》（企业〔2026〕2号）附件1认定标准",
+    note: "评价指标体系暂按企业〔2022〕63号附件2十三项逐项测算，2026版评价表如有调整以新表为准；特色化三项为北京口径。",
+    minFilled: 8,
+    evaluate: evalZhuanjing,
+    fields: [
+      { key: "titleTech", label: "是否已获科技型中小企业称号（有效期内）", type: "select", options: Q_YNU, prefill: qPf.qual("科技型中小企业") },
+      { key: "titleInnov", label: "是否已获创新型中小企业称号（有效期内）", type: "select", options: Q_YNU, prefill: qPf.qual("创新型中小企业") },
+      { key: "nicheYears", label: "截至上年末从事特定细分市场年限（年）", type: "num", hint: "要求 ≥3 年" },
+      { key: "revenue", label: "上年度营业收入（万元）", type: "num", hint: "要求 ≥1500 万元（或近两年股权融资实缴 ≥2000 万元）", prefill: qPf.revenue, writeBack: "revenue" },
+      { key: "equityFinancing", label: "近两年新增股权融资实缴额（万元，选填）", type: "num", hint: "合格机构投资者实缴；营收不足1500万时可用此项替代" },
+      { key: "mainRatio", label: "上年度主营业务收入占比（%）", type: "num", hint: "要求 ≥80%" },
+      { key: "debtRatio", label: "上年度资产负债率（%）", type: "num", hint: "要求 ≤80%" },
+      { key: "revenuePrev", label: "前年营业收入（万元）", type: "num" },
+      { key: "rd", label: "上年度研发费用（万元）", type: "num", hint: "近两年每年 ≥100 万元且占营收 ≥3%", prefill: qPf.rdExpense, writeBack: "rdExpense" },
+      { key: "rdPrev", label: "前年研发费用（万元）", type: "num" },
+      { key: "ip1", label: "与主导产品相关的Ⅰ类知识产权件数（项）", type: "num", hint: "要求 ≥1 项，不含转入、权利人排名前三；已按档案「已授权发明专利」预填，可改", prefill: qPf.invention },
+      { key: "ipApplied", label: "上述知识产权是否已实际应用并产生经济效益", type: "select", options: Q_YNU },
+      { key: "ipExempt", label: "知识产权豁免情形", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "none", label: "不适用豁免" },
+        { value: "institute", label: "拥有省部级以上研发机构" },
+        { value: "award", label: "近三年获省部级以上科技奖励（排名前三）" },
+        { value: "standard", label: "近三年主导制定标准（需向认定部门核对）" } ] },
+      { key: "marketShare", label: "主导产品市场占有率与知名度", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "leading", label: "领先且知名度高" },
+        { value: "front", label: "较为靠前、有知名度影响力" }, { value: "mid", label: "中等" },
+        { value: "low", label: "偏低" } ] },
+      { key: "mainGrowth", label: "近2年主营业务收入平均增长率（%）", type: "num", section: "评价指标补充", hint: "评价指标，满分10分" },
+      { key: "fieldType", label: "主导产品所属领域情况", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" },
+        { value: "breakthrough", label: "在产业链关键环节补短板、锻长板、填空白取得实际成效" },
+        { value: "sixbase", label: "属于工业「六基」领域、中华老字号名录或服务关键产业链龙头企业" },
+        { value: "none", label: "不属于以上情况" } ] },
+      { key: "digitalLevel", label: "数字化水平", type: "select", section: "评价指标补充", hint: "在优质中小企业梯度培育平台自测", options: [
+        { value: "", label: "请选择" }, { value: "l3", label: "三级以上" },
+        { value: "l2", label: "二级" }, { value: "l1", label: "一级" } ] },
+      { key: "qualityMgmt", label: "质量管理水平（勾选已具备的）", type: "checks", section: "评价指标补充", options: [
+        { value: "award", label: "获得省级以上质量奖荣誉" },
+        { value: "iso", label: "建立质量管理体系，获得ISO9001等认证" },
+        { value: "brand", label: "拥有自主品牌" },
+        { value: "standard", label: "参与制修订标准" } ] },
+      { key: "netMargin", label: "上年度净利润率（%）", type: "num", section: "评价指标补充", hint: "评价指标，满分10分" },
+      { key: "staffTotal", label: "职工总数（人）", type: "num", section: "评价指标补充", prefill: qPf.employees, writeBack: "employees" },
+      { key: "rdStaff", label: "上年度研发人员数（人）", type: "num", section: "评价指标补充", hint: "已按档案「研发人员」预填，可改", prefill: qPf.rdStaff },
+      { key: "rdOrgLevel", label: "建立研发机构级别", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" }, { value: "national", label: "国家级" },
+        { value: "provincial", label: "省级" }, { value: "city", label: "市级" },
+        { value: "below", label: "市级以下" }, { value: "none", label: "未建立研发机构" } ] },
+      { key: "ipLevel", label: "与主导产品相关的有效知识产权情况", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" }, { value: "highValue", label: "Ⅰ类高价值知识产权1项以上" },
+        { value: "selfIp1", label: "自主研发Ⅰ类知识产权1项以上" }, { value: "ip1", label: "Ⅰ类知识产权1项以上" },
+        { value: "ip2", label: "Ⅱ类知识产权1项以上" }, { value: "none", label: "无" } ] },
+      { key: "featureListing", label: "特色化：企业上市挂牌情况（北京口径）", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" }, { value: "listed", label: "已上市（不含新三板挂牌）" },
+        { value: "accepted", label: "上市申请已受理或已申报辅导备案" },
+        { value: "neeq", label: "已在新三板挂牌或挂牌申请已受理" },
+        { value: "signed", label: "已启动上市挂牌并签约保荐机构或挂牌券商" },
+        { value: "board", label: "已进入北京「专精特新」专板" },
+        { value: "none", label: "不符合上述情况" } ] },
+      { key: "featureTransform", label: "特色化：创新技术研发转化及海外市场拓展情况（北京口径）", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" }, { value: "good", label: "较好" },
+        { value: "mid", label: "一般" }, { value: "weak", label: "较弱" }, { value: "none", label: "无" } ] },
+      { key: "featureContest", label: "特色化：近2年参与创新创业类赛事或者项目情况（北京口径）", type: "select", section: "评价指标补充", options: [
+        { value: "", label: "请选择" }, { value: "good", label: "较好" },
+        { value: "mid", label: "一般" }, { value: "weak", label: "较弱" }, { value: "none", label: "无" } ] },
+    ],
+  },
+  kexiao: {
+    label: "科技型中小企业",
+    basis: "《科技型中小企业评价办法》（国科发政〔2017〕115号）",
+    minFilled: 6,
+    evaluate: evalKexiao,
+    fields: [
+      { key: "staffTotal", label: "职工总数（人）", type: "num", hint: "要求 ≤500 人", prefill: qPf.employees, writeBack: "employees" },
+      { key: "sales", label: "年销售收入（万元）", type: "num", hint: "要求 ≤2 亿元", prefill: qPf.revenue, writeBack: "revenue" },
+      { key: "assets", label: "资产总额（万元）", type: "num", hint: "要求 ≤2 亿元" },
+      { key: "techStaff", label: "科技人员数（人）", type: "num", hint: "占比 ≥30% 该项满分，低于10% 为0分且直接不通过；已按档案「研发人员」预填，请核对", prefill: qPf.rdStaff },
+      { key: "rd", label: "研发费用总额（万元）", type: "num", hint: "上年度；占销售收入 ≥6% 或占成本费用 ≥30% 该项满分", prefill: qPf.rdExpense, writeBack: "rdExpense" },
+      { key: "cost", label: "成本费用支出总额（万元，选填）", type: "num", hint: "与占销售收入口径取较高分" },
+      { key: "ip1", label: "Ⅰ类知识产权件数（项）", type: "num", hint: "1项以上科技成果指标满分；已按档案「已授权发明专利」预填，可改", prefill: qPf.invention },
+      { key: "ip2", label: "Ⅱ类知识产权件数（项，不含商标）", type: "num", hint: "已按档案估算预填，可改", prefill: qPf.ip2est },
+      { key: "forbidden", label: "产品（服务）是否属于禁止、限制或淘汰类", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "no", label: "不属于" },
+        { value: "yes", label: "属于" }, { value: "unknown", label: "不确定" } ] },
+      { key: "accident", label: "申请评价前一年内是否有重大安全、重大质量事故、严重环境违法或严重失信", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "none", label: "没有" },
+        { value: "yes", label: "有" }, { value: "unknown", label: "不确定" } ] },
+      { key: "fastTrack", label: "直通车条件", type: "select", hint: "满足任一项且规模合规硬线全过，可直接确认，不受综合分限制",
+        prefill: (p) => (p.qualifications || []).indexOf("高新技术企业") > -1 ? "gaoxin" : null,
+        options: [
+          { value: "", label: "请选择" }, { value: "none", label: "不满足直通车条件" },
+          { value: "gaoxin", label: "拥有有效期内高新技术企业证书" },
+          { value: "award", label: "近五年获得国家级科技奖励（排名前三）" },
+          { value: "institute", label: "拥有省部级以上研发机构" },
+          { value: "standard", label: "近五年主导制定国际、国家或行业标准" } ] },
+    ],
+  },
+};
+const QUAL_TABS = [
+  { key: "gaoxin", label: "高新技术企业" },
+  { key: "zhuanjing", label: "专精特新中小企业" },
+  { key: "kexiao", label: "科技型中小企业" },
+];
+
+function qualModeToggle() {
+  const wrap = el('<div class="level-chips" role="group" aria-label="自评方式" style="margin-top:0"></div>');
+  [["qual", "按资质自评"], ["policy", "在申报政策"]].forEach(([v, label]) => {
+    const b = el('<button type="button" aria-pressed="' + (qualState.mode === v) + '" class="' +
+      (qualState.mode === v ? "active" : "") + '">' + esc(label) + "</button>");
+    b.addEventListener("click", () => {
+      qualState.mode = v;
+      if (v === "policy") evalState.selected = null;
+      renderSelfEval(document.getElementById("view"));
+    });
+    wrap.appendChild(b);
+  });
+  return wrap;
+}
+
+function renderQualEval(root) {
+  const def = QUAL_DEFS[qualState.tab];
+  const values = qualState.values[qualState.tab];
+  /* 档案预填：只补从未填过的字段 */
+  def.fields.forEach((f) => {
+    if (values[f.key] === undefined && f.prefill) {
+      const pv = f.prefill(S.profile);
+      if (pv !== null && pv !== undefined) values[f.key] = pv;
+    }
+  });
+  root.innerHTML = pageTitle("资质自评", "按资质逐项自评：选一个资质，填它要求的条件，右边实时出结论。留空不计分，待确认不算达标。");
+  root.appendChild(qualModeToggle());
+  const tabs = el('<div class="stepnav" style="margin-top:20px" role="group" aria-label="选择资质"></div>');
+  QUAL_TABS.forEach((t) => {
+    const b = el('<button type="button" aria-pressed="' + (qualState.tab === t.key) + '" class="' +
+      (qualState.tab === t.key ? "active" : "") + '">' + esc(t.label) + "</button>");
+    b.addEventListener("click", () => { qualState.tab = t.key; renderQualEval(root); });
+    tabs.appendChild(b);
+  });
+  root.appendChild(tabs);
+  const meta = el('<p class="dim" style="margin:0"></p>');
+  meta.textContent = "依据：" + def.basis + "。共 " + def.fields.length + " 个填写项，至少填 " + def.minFilled +
+    " 项出结论。已在智能匹配填过的信息会自动带过来，可改。" + (def.note ? def.note : "");
+  root.appendChild(meta);
+  const layout = el('<div class="qual-layout"></div>');
+  const formBox = el("<div></div>");
+  const resultBox = el('<div class="qual-result" aria-live="polite"></div>');
+  layout.appendChild(formBox);
+  layout.appendChild(resultBox);
+  root.appendChild(layout);
+
+  const progress = el('<p class="dim" style="margin:16px 0 0"></p>');
+  function paintResult() {
+    const filled = def.fields.filter((f) => qFilled(values[f.key])).length;
+    progress.textContent = "已填 " + filled + "/" + def.fields.length + " 项（" +
+      Math.round(filled / def.fields.length * 100) + "%）";
+    const res = def.evaluate(values);
+    const c = qConclude(res.items, filled, def.minFilled);
+    const tagText = { pass: "达标", fail: "不达标", unknown: "待确认" };
+    let h = '<p class="qual-conclusion ' + c.kind + '">' + esc(c.headline) + "</p>";
+    h += '<p class="dim" style="margin:6px 0 0">' + esc(c.reason) + "</p>";
+    h += '<p style="margin:12px 0 0">条件达标 ' + c.hardPass + "/" + c.hardTotal + " 项";
+    if (res.score) {
+      h += " · " + esc(res.score.label) + " " + res.score.floor + "/" + res.score.max + " 分" +
+        (res.score.ceil > res.score.floor ? "（补齐未填项最高 " + res.score.ceil + " 分）" : "");
+    }
+    h += "</p>";
+    h += '<ul class="cond-list">';
+    res.items.forEach((i) => {
+      h += '<li><span class="cond-tag ' + i.status + '">' + tagText[i.status] + "</span> " +
+        "<strong>" + esc(i.name) + "</strong>" +
+        (i.detail ? '<div class="small dim" style="margin-top:2px">' + esc(i.detail) + "</div>" : "") + "</li>";
+    });
+    h += "</ul>";
+    const suggestions = [];
+    res.items.forEach((i) => {
+      if (i.status !== "pass" && i.suggestion && suggestions.indexOf(i.suggestion) === -1) suggestions.push(i.suggestion);
+    });
+    if (suggestions.length) {
+      h += '<h3 style="font-size:14px;margin:16px 0 6px">下一步建议</h3><ol style="margin:0;padding-left:20px">';
+      suggestions.forEach((s) => { h += "<li>" + esc(s) + "</li>"; });
+      h += "</ol>";
+    } else if (c.kind === "pass") {
+      h += '<p style="margin:16px 0 0">下一步：按申报通知准备材料，留意当年申报窗口和材料清单。</p>';
+    }
+    h += '<p class="small dim" style="margin:16px 0 0">自评为粗筛测算，不构成认定结论；正式申报以认定部门审核和当年通知为准。待确认不算达标。</p>';
+    resultBox.innerHTML = h;
+  }
+  function onFieldChange(f, val, badge) {
+    values[f.key] = val;
+    saveQualValues();
+    if (f.writeBack && qNum(val) !== null) setProfile({ [f.writeBack]: qNum(val) });
+    const filledNow = qFilled(val);
+    badge.textContent = filledNow ? "已填" : "未填";
+    badge.classList.toggle("on", filledNow);
+    paintResult();
+  }
+  let currentSection = null;
+  let grid = null;
+  def.fields.forEach((f) => {
+    const section = f.section || "";
+    if (section !== currentSection) {
+      currentSection = section;
+      if (section) formBox.appendChild(el('<h2 class="section-h">' + esc(section) + "</h2>"));
+      grid = el('<div class="grid2" style="margin-top:16px"></div>');
+      formBox.appendChild(grid);
+    }
+    const wrap = el('<div class="field"></div>');
+    const labelRow = el('<span class="flabel"></span>');
+    labelRow.appendChild(document.createTextNode(f.label));
+    const badge = el('<span class="fill-badge' + (qFilled(values[f.key]) ? " on" : "") + '">' +
+      (qFilled(values[f.key]) ? "已填" : "未填") + "</span>");
+    labelRow.appendChild(badge);
+    wrap.appendChild(labelRow);
+    if (f.type === "num") {
+      wrap.appendChild(numInput(values[f.key], f.label, (v) => onFieldChange(f, v, badge)));
+    } else if (f.type === "select") {
+      wrap.appendChild(selectInput(values[f.key] || "", f.label, f.options, (v) => onFieldChange(f, v, badge)));
+    } else if (f.type === "checks") {
+      const box = el('<div class="checks"></div>');
+      const current = Array.isArray(values[f.key]) ? values[f.key].slice() : null;
+      f.options.forEach((o) => {
+        const lab = el('<label><input type="checkbox" value="' + esc(o.value) + '"><span>' + esc(o.label) + "</span></label>");
+        const cb = lab.querySelector("input");
+        cb.checked = !!(current && current.indexOf(o.value) > -1);
+        cb.addEventListener("change", () => {
+          const list = Array.isArray(values[f.key]) ? values[f.key].slice() : [];
+          const i = list.indexOf(o.value);
+          if (cb.checked && i === -1) list.push(o.value);
+          if (!cb.checked && i > -1) list.splice(i, 1);
+          onFieldChange(f, list, badge);
+        });
+        box.appendChild(lab);
+      });
+      wrap.appendChild(box);
+      wrap.style.gridColumn = "1/-1";
+    }
+    if (f.hint) wrap.appendChild(el('<span class="hint">' + esc(f.hint) + "</span>"));
+    grid.appendChild(wrap);
+  });
+  formBox.appendChild(progress);
+  const clearBtn = el('<button type="button" class="btn-plain" style="margin-top:12px">清空重填</button>');
+  clearBtn.addEventListener("click", () => {
+    def.fields.forEach((f) => { values[f.key] = f.type === "checks" ? null : (f.type === "num" ? null : ""); });
+    saveQualValues();
+    renderQualEval(root);
+  });
+  formBox.appendChild(clearBtn);
+  paintResult();
 }
 
 /* ================= nav & boot ================= */
