@@ -1091,6 +1091,7 @@ function renderSelfEval(root) {
 function renderSelfEvalDetail(root, selected, today) {
   const profile = S.profile;
   const policy = findPolicy(selected);
+  const fields = policy ? LIB.selfEvalFields(policy) : [];
   let h = '<button type="button" class="btn-small" id="se-back">返回在申报政策清单</button>';
   h += '<h1 style="font-size:24px;line-height:1.5;margin:20px 0 0">' + esc(selected.t) + "</h1>";
   h += '<div style="margin-top:8px;display:flex;flex-wrap:wrap;gap:0 12px" class="dim">';
@@ -1100,71 +1101,129 @@ function renderSelfEvalDetail(root, selected, today) {
   if (selected.mm != null) h += "<span>最高 " + selected.mm + " 万元</span>";
   h += '<a href="' + esc(selected.u) + '" target="_blank" rel="noreferrer" style="color:var(--accent)">查看申报原文</a></div>';
   if (policy) {
-    h += '<div class="policy-card"><p style="margin:0">对应政策：' + esc(policy.name) + "（" + esc(policy.auth) + " · " + esc(policy.type) + " · 预计申报 " + esc(policy.time) + '）</p>' +
+    h += '<div class="policy-card"><p style="margin:0">对应政策：' + esc(policy.name) + "（" + esc(policy.auth) + " · " + esc(policy.type) + " · 预计申报 " + esc(policy.time) + "）</p>" +
       '<p style="margin:8px 0 0">基本条件：' + esc(policy.cond) + '</p><p style="margin:8px 0 0">项目利好：' + esc(policy.ben) + "</p></div>";
-  } else {
-    h += '<p class="policy-card dim">这条政策在匹配库里没有结构化条件，结论只能待确认，请对照申报原文逐条核对条件。下方填写的企业信息会保存，智能匹配和其它自评都能复用。</p>';
+  }
+  if (!fields.length) {
+    // 没有结构化条件：不摆通用表单，只给原文和直白说明
+    h += '<p class="policy-card dim">' + (policy
+      ? "这条政策没有可逐项判定的结构化条件（不卡注册区、行业或具体数值），自评结论只能待确认。请对照上面的基本条件和申报原文逐条核对。"
+      : "这条政策暂无结构化条件，自评结论只能待确认。请对照申报原文逐条核对条件。") + "</p>" +
+      '<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px">' +
+      '<a class="btn-plain" href="' + esc(selected.u) + '" target="_blank" rel="noreferrer" style="text-decoration:none">查看申报原文</a>' +
+      '<button type="button" class="btn-plain" id="se-gomatch">去智能匹配填企业信息</button></div>';
+    root.innerHTML = h;
+    root.querySelector("#se-back").addEventListener("click", () => { evalState.selected = null; renderSelfEval(root); });
+    root.querySelector("#se-gomatch").addEventListener("click", () => { S.view = "match"; renderNav(); renderView(); });
+    return;
   }
   h += '<h2 class="section-h" style="margin-top:24px">按这条政策的条件填写</h2>' +
-    '<p class="dim" style="margin:4px 0 0">已在智能匹配里填过的信息自动带过来。未填项不参与判定，留空不编。</p><div id="se-form"></div><div id="se-verdict"></div>';
+    '<p class="dim" style="margin:4px 0 0">只列这条政策条件实际用到的信息。已在智能匹配里填过的自动带过来，未填项不参与判定，留空不编。</p><div id="se-form"></div><div id="se-verdict"></div>';
   root.innerHTML = h;
   root.querySelector("#se-back").addEventListener("click", () => { evalState.selected = null; renderSelfEval(root); });
   const form = root.querySelector("#se-form");
-  const g = el('<div class="grid2" style="margin-top:16px"></div>');
   const verdictBox = root.querySelector("#se-verdict");
   function paintVerdict() {
     const p2 = S.profile;
-    const pol2 = policy;
-    const res2 = pol2 ? LIB.matchPolicy(pol2, p2) : null;
-    const exc2 = pol2 && res2 && res2.status !== "已持有" ? (LIB.specialistExcludeReason(pol2, p2) ?? LIB.autoExcludeReason(pol2, p2)) : null;
-    const v2 = !pol2 ? "待确认" : res2.status === "已持有" ? "已持有" : exc2 ? "不符合" : res2.status === "差条件" ? "不符合" : res2.status === "符合" ? "符合" : "待确认";
+    const res2 = LIB.matchPolicy(policy, p2);
+    let exc2 = res2.status !== "已持有" ? (LIB.specialistExcludeReason(policy, p2) ?? LIB.autoExcludeReason(policy, p2)) : null;
+    if (!exc2 && policy.district && p2.district && p2.district !== policy.district)
+      exc2 = "注册区不对口：该政策仅面向注册在" + policy.district + "的企业，企业注册区为" + p2.district;
+    const v2 = res2.status === "已持有" ? "已持有" : exc2 ? "不符合" : res2.status === "差条件" ? "不符合" : res2.status === "符合" ? "符合" : "待确认";
     let vh = '<p style="font-size:16px;margin:0">自评结论：<strong>' + esc(v2) + "</strong></p>";
     if (exc2) vh += '<p class="dim" style="margin:4px 0 0">' + esc(exc2) + "</p>";
-    if (res2 && res2.gaps.length) vh += "<ul>" + res2.gaps.map((x) => "<li>" + esc(x.text) + "</li>").join("") + "</ul>";
-    if (res2 && res2.missing.length) vh += '<p class="dim" style="margin:4px 0 0">还缺信息：' + esc(res2.missing.join("、")) + "</p>";
-    if (res2) res2.notes.forEach((n) => { vh += '<p class="dim" style="margin:4px 0 0">' + esc(n) + "</p>"; });
+    if (res2.gaps.length) vh += "<ul>" + res2.gaps.map((x) => "<li>" + esc(x.text) + "</li>").join("") + "</ul>";
+    const missing = [...res2.missing];
+    if (policy.district && !p2.district) missing.unshift("注册区");
+    if (missing.length) vh += '<p class="dim" style="margin:4px 0 0">还缺信息：' + esc(missing.join("、")) + "</p>";
+    res2.notes.forEach((n) => { vh += '<p class="dim" style="margin:4px 0 0">' + esc(n) + "</p>"; });
     vh += '<div style="margin-top:16px"><button type="button" class="btn-plain" id="se-save">保存填写的信息</button></div>';
     verdictBox.innerHTML = vh;
     verdictBox.querySelector("#se-save").addEventListener("click", (e) => { saveProfile(); e.target.textContent = "已保存"; setTimeout(() => { e.target.textContent = "保存填写的信息"; }, 1500); });
   }
   const upd = (patch) => { setProfile(patch); paintVerdict(); };
-  g.appendChild(fieldWrap("注册区", selectInput(profile.district, "注册区",
-    [{ value: "", label: "请选择" }, ...LIB.DISTRICTS.map((d) => ({ value: d, label: d }))], (v) => upd({ district: v }))));
-  g.appendChild(fieldWrap("成立年份", numInput(profile.foundedYear, "成立年份", (v) => upd({ foundedYear: v }))));
-  const catSel = selectInput(profile.industryCat, "行业门类",
-    [{ value: "", label: "请选择" }, ...LIB.GB_CATEGORIES.map((c) => ({ value: c.letter, label: c.letter + " " + c.name }))],
-    (v) => { upd({ industryCat: v, industryMajor: "" }); paintMajors(); });
-  g.appendChild(fieldWrap("行业门类", catSel));
-  const majorSel = el('<select class="input" aria-label="行业大类"></select>');
-  function paintMajors() {
-    const cat = LIB.GB_CATEGORIES.find((c) => c.letter === S.profile.industryCat);
-    majorSel.innerHTML = [{ value: "", label: cat ? "请选择" : "先选行业门类" },
-      ...((cat && cat.majors) || []).map((m) => ({ value: m.code, label: m.code + " " + m.name }))]
-      .map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + "</option>").join("");
-    majorSel.value = S.profile.industryMajor || "";
-  }
-  majorSel.addEventListener("change", () => upd({ industryMajor: majorSel.value }));
-  paintMajors();
-  g.appendChild(fieldWrap("行业大类", majorSel));
-  g.appendChild(fieldWrap("上年度营业收入（万元）", numInput(profile.revenue, "上年度营业收入（万元）", (v) => upd({ revenue: v }))));
-  g.appendChild(fieldWrap("上年度研发费用（万元）", numInput(profile.rdExpense, "上年度研发费用（万元）", (v) => upd({ rdExpense: v }))));
-  g.appendChild(fieldWrap("从业人员（人）", numInput(profile.employees, "从业人员（人）", (v) => upd({ employees: v }))));
-  g.appendChild(fieldWrap("研发人员（人）", numInput(profile.rdStaff, "研发人员（人）", (v) => upd({ rdStaff: v }))));
-  g.appendChild(fieldWrap("已授权发明专利（件）", numInput(profile.inventionPatents, "已授权发明专利（件）", (v) => upd({ inventionPatents: v }))));
-  g.appendChild(fieldWrap("专利总数（件）", numInput(profile.totalPatents, "专利总数（件）", (v) => upd({ totalPatents: v }))));
+  const g = el('<div class="grid2" style="margin-top:16px"></div>');
   form.appendChild(g);
-  const qh = el('<div style="margin-top:16px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">已持有资质/荣誉</h3></div>');
-  qh.appendChild(buildMultiSelect({
-    placeholder: "点击选择已持有资质/荣誉", ariaLabel: "已持有资质/荣誉（可多选）",
-    groups: [{ options: QUALIFICATION_ALL.map((q) => ({ value: q, label: q })) }],
-    selected: profile.qualifications,
-    onToggle: (v) => {
-      const list = S.profile.qualifications;
-      const i = list.indexOf(v); if (i > -1) list.splice(i, 1); else list.push(v);
-      saveProfile(); paintVerdict();
-    },
-  }));
-  form.appendChild(qh);
+  if (fields.includes("district")) {
+    g.appendChild(fieldWrap("注册区", selectInput(profile.district, "注册区",
+      [{ value: "", label: "请选择" }, ...LIB.DISTRICTS.map((d) => ({ value: d, label: d }))], (v) => upd({ district: v }))));
+  }
+  if (fields.includes("industry")) {
+    let paintMiddles = () => {};
+    const catSel = selectInput(profile.industryCat, "行业门类",
+      [{ value: "", label: "请选择" }, ...LIB.GB_CATEGORIES.map((c) => ({ value: c.letter, label: c.letter + " " + c.name }))],
+      (v) => { upd({ industryCat: v, industryMajor: "" }); paintMajors(); paintMiddles(); });
+    g.appendChild(fieldWrap("行业门类", catSel));
+    const majorSel = el('<select class="input" aria-label="行业大类"></select>');
+    function paintMajors() {
+      const cat = LIB.GB_CATEGORIES.find((c) => c.letter === S.profile.industryCat);
+      majorSel.innerHTML = [{ value: "", label: cat ? "请选择" : "先选行业门类" },
+        ...((cat && cat.majors) || []).map((m) => ({ value: m.code, label: m.code + " " + m.name }))]
+        .map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + "</option>").join("");
+      majorSel.value = S.profile.industryMajor || "";
+    }
+    majorSel.addEventListener("change", () => { upd({ industryMajor: majorSel.value }); paintMiddles(); });
+    paintMajors();
+    g.appendChild(fieldWrap("行业大类", majorSel));
+    const midWrap = el('<div style="grid-column:1/-1"></div>');
+    g.appendChild(midWrap);
+    paintMiddles = () => {
+      midWrap.innerHTML = "";
+      const major = S.profile.industryMajor;
+      if (!major && !(S.profile.industryMiddles || []).length) {
+        midWrap.appendChild(el('<p class="small dim" style="margin:0">选完行业大类后，这里列出该大类下的行业中类（GB/T 4754-2017）。</p>'));
+        return;
+      }
+      const groups = [];
+      const seen = new Set();
+      const pushGroup = (code) => {
+        if (seen.has(code)) return;
+        seen.add(code);
+        const f = LIB.findMajor(code);
+        const list = LIB.GB_MIDDLES[code] || [];
+        if (list.length)
+          groups.push({ group: code + " " + (f ? f.major.name : ""), options: list.map((x) => ({ value: x[0], label: x[0] + " " + x[1] })) });
+      };
+      if (major) pushGroup(major);
+      LIB.GB_CATEGORIES.forEach((c) => c.majors.forEach((m) => pushGroup(m.code)));
+      midWrap.appendChild(fieldWrap("行业中类（可多选）", buildMultiSelect({
+        placeholder: "点击选择行业中类", ariaLabel: "行业中类（可多选）", searchable: true,
+        groups,
+        selected: S.profile.industryMiddles,
+        onToggle: (v) => {
+          const list = S.profile.industryMiddles;
+          const i = list.indexOf(v); if (i > -1) list.splice(i, 1); else list.push(v);
+          if (list.length && (S.profile.focus || []).length) S.profile.focus = [];
+          saveProfile(); paintVerdict();
+        },
+      })));
+    };
+    paintMiddles();
+  }
+  const NUM_FIELDS = {
+    foundedYear: "成立年份",
+    revenue: "上年度营业收入（万元）",
+    rdExpense: "上年度研发费用（万元）",
+    inventionPatents: "已授权发明专利（件）",
+  };
+  for (const f of fields) {
+    if (NUM_FIELDS[f])
+      g.appendChild(fieldWrap(NUM_FIELDS[f], numInput(profile[f], NUM_FIELDS[f], (v) => upd({ [f]: v }))));
+  }
+  if (fields.includes("qualifications")) {
+    const qh = el('<div style="margin-top:16px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">已持有资质/荣誉</h3></div>');
+    qh.appendChild(buildMultiSelect({
+      placeholder: "点击选择已持有资质/荣誉", ariaLabel: "已持有资质/荣誉（可多选）",
+      groups: [{ options: QUALIFICATION_ALL.map((q) => ({ value: q, label: q })) }],
+      selected: profile.qualifications,
+      onToggle: (v) => {
+        const list = S.profile.qualifications;
+        const i = list.indexOf(v); if (i > -1) list.splice(i, 1); else list.push(v);
+        saveProfile(); paintVerdict();
+      },
+    }));
+    form.appendChild(qh);
+  }
   verdictBox.className = "verdict";
   paintVerdict();
 }
