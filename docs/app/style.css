@@ -434,3 +434,71 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
   .qual-result { padding: 16px; }
   .policy-card { padding: 16px; }
 }
+
+/* ---------- 交互反馈统一（悬停/按下/聚焦/禁用） ---------- */
+/* 输入类控件与按钮同一套反馈：悬停边框变绿、按下加深、聚焦出环 */
+.input { transition: border-color 0.2s, box-shadow 0.2s, background-color 0.2s; }
+.input:hover:not(:disabled) { border-color: var(--leaf); }
+.input:disabled { opacity: 0.55; cursor: not-allowed; }
+select.input, .mon-date { cursor: pointer; }
+.mon-date:hover:not(:disabled) { background-color: rgba(232, 223, 211, 0.45); }
+.mon-date:active:not(:disabled) {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 4px rgba(168, 197, 160, 0.35);
+}
+.mon-date::-webkit-calendar-picker-indicator {
+  cursor: pointer; opacity: 0.6; transition: opacity 0.2s;
+}
+.mon-date:hover::-webkit-calendar-picker-indicator,
+.mon-date:focus::-webkit-calendar-picker-indicator { opacity: 1; }
+.msel-btn:hover { border-color: var(--leaf); }
+.msel-btn:active { border-color: var(--accent); }
+
+/* 按下反馈：悬停上浮的按钮按下回落，其余底色加深 */
+.btn-primary:active:not(:disabled) {
+  transform: translateY(0);
+  box-shadow: 0 4px 14px rgba(74, 107, 74, 0.3);
+}
+.btn-plain:active:not(:disabled) {
+  transform: translateY(0);
+  border-color: var(--accent);
+  background: rgba(232, 223, 211, 0.55);
+}
+.btn-small:active:not(:disabled) {
+  border-color: var(--accent);
+  background: rgba(232, 223, 211, 0.55);
+}
+nav.mainnav button:active, .mobile-head nav button:active,
+.stepnav button:active, .level-chips button:active { background: var(--sand); }
+nav.mainnav button.active:active, .mobile-head nav button.active:active,
+.stepnav button.active:active, .level-chips button.active:active,
+.seg button.active:active, .lib-opt.on:active { background: var(--accent); }
+.mobile-head nav button:hover { background: var(--sand); }
+.mobile-head nav button.active:hover { background: var(--accent); }
+.dropdown .opt:active, .lib-opt:active { background: var(--sand); }
+.seg button:active { background: rgba(232, 223, 211, 0.7); color: var(--accent); }
+.chip button:active { background: rgba(74, 107, 74, 0.14); color: var(--accent); }
+.done-btn:active { opacity: 0.85; }
+.group-head:active, .group-item button.title:active { color: var(--accent); }
+.lib-filter-head:active:not(:disabled) { border-color: var(--accent); }
+.mrow summary:hover { text-decoration: underline; text-underline-offset: 3px; }
+.checks label:hover { color: var(--accent); }
+.checks input { cursor: pointer; }
+
+/* 键盘聚焦环（鼠标点击不出环） */
+button:focus-visible, a:focus-visible, summary:focus-visible,
+.checks input:focus-visible {
+  outline: 2px solid var(--leaf);
+  outline-offset: 2px;
+}
+.input:focus-visible, .msel-btn:focus-visible {
+  outline: none;
+  border-color: var(--leaf);
+  box-shadow: 0 0 0 4px rgba(168, 197, 160, 0.35);
+}
+
+/* 禁用态无反馈 */
+.btn-primary:disabled:hover { box-shadow: 0 8px 24px rgba(74, 107, 74, 0.25); }
+.btn-plain:disabled:hover { border-color: var(--border); }
+.btn-small:disabled { cursor: default; }
+.btn-small:disabled:hover { border-color: var(--border); color: var(--text); }
