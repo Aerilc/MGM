@@ -31,6 +31,8 @@ window.LIB = (() => {
     hasSpecificBuckets: () => hasSpecificBuckets,
     industryFullLabel: () => industryFullLabel,
     matchPolicy: () => matchPolicy,
+    heldMaintenanceIncluded: () => heldMaintenanceIncluded,
+    heldStillListed: () => heldStillListed,
     oneLiner: () => oneLiner,
     parseWindow: () => parseWindow,
     rdRatioOf: () => rdRatioOf,
@@ -788,6 +790,23 @@ window.LIB = (() => {
       ],
       district: null,
       key: "::国家首台（套）重大技术装备保险补偿"
+    },
+    {
+      name: "超长期特别国债",
+      dept: "发改委",
+      cat: "资金（固定资产投资额的10%—30%）",
+      auth: "国家发展和改革委员会",
+      time: "1—2月",
+      cond: "需以实际政策文件为准：重点支持制造业、能源、物流、民生保障、基础设施等领域，严格限制房地产、酒店等商业性项目，具体范围以《2026年超长期特别国债支持方向指南》为准。自筹资金比例：原则上自筹资金不低于总投资的60%，申报时需提供银行到账证明；贫困地区或特殊项目可放宽至50%。",
+      type: "资金",
+      ben: "按固定资产投资额10%—30%支持，力度大，可覆盖设备购置与更新改造投入",
+      inds: [
+        "制造业",
+        "医疗",
+        "机器人"
+      ],
+      district: null,
+      key: "::超长期特别国债"
     },
     {
       name: "工业领域设备更新贷款贴息及技改再贷款",
@@ -5657,10 +5676,41 @@ window.LIB = (() => {
   var HELD_MAP = {
     "北京市专精特新中小企业认定": "专精特新中小企业",
     "国家专精特新“小巨人”企业": "专精特新小巨人",
+    "专精特新重点“小巨人”企业": "专精特新重点小巨人",
+    "制造业单项冠军企业": "国家制造业单项冠军",
     "高新技术企业认定": "高新技术企业",
+    "北京市企业技术中心": "北京市企业技术中心",
+    "国家发展改革委企业技术中心": "国家企业技术中心",
     "北京市知识产权试点单位/专利产品备案": "北京市知识产权试点单位",
     "北京市知识产权试点单位/优势单位": "北京市知识产权试点单位"
   };
+  // 定稿逻辑（2026-12-11 九本定稿归纳）：维护/复核只给专精梯队且只留最高一级；
+  // 已持有高新/企业技术中心/绿色工厂等默认不进书，直接规划上一层级。
+  var LADDER_HELD = {
+    "北京市专精特新中小企业认定": "专精特新中小企业",
+    "国家专精特新“小巨人”企业": "专精特新小巨人"
+  };
+  function heldMaintenanceIncluded(policy, profile) {
+    const q = LADDER_HELD[policy.name];
+    if (!q || !profile.qualifications.includes(q))
+      return false;
+    if (policy.name === "北京市专精特新中小企业认定" && profile.qualifications.includes("专精特新小巨人"))
+      return false;
+    return true;
+  }
+  // 已获知识产权试点单位仍列「试点/专利备案」一行做备案/升优势（企商、中世康恺定稿）
+  function heldStillListed(policy, profile) {
+    return policy.name === "北京市知识产权试点单位/专利产品备案" && profile.qualifications.includes("北京市知识产权试点单位");
+  }
+  function planDisplayName(policy, result) {
+    if (result && result.status === "已持有" && LADDER_HELD[policy.name]) {
+      return policy.name.replace(/认定$/, "") + "维护/复核";
+    }
+    if (result && result.status === "已持有" && policy.name === "高新技术企业认定") {
+      return "高新技术企业维护/复核";
+    }
+    return policy.name;
+  }
   var RULE_EVALS = {
     "北京市专精特新中小企业认定": evalZxTx,
     "国家专精特新“小巨人”企业": evalXiaojuren,
@@ -5772,7 +5822,7 @@ window.LIB = (() => {
         const i = CITY_DEPT_ORDER.indexOf(p.dept);
         return i >= 0 ? i : CITY_DEPT_ORDER.length;
       }
-      return 100 + Math.max(0, districtDepts.indexOf(p.dept));
+      return 1.5 + Math.max(0, districtDepts.indexOf(p.dept)) * 0.01;
     };
     return policies.map((p, i) => ({ p, i })).sort((a, b) => {
       const fa = a.p.name === FIRST_POLICY ? 0 : 1;
@@ -5887,16 +5937,35 @@ window.LIB = (() => {
     return w.startMonth > nowMonth ? CURRENT_YEAR : CURRENT_YEAR + 1;
   }
   function prereqPolicyName(gapText) {
-    if (gapText.includes("小巨人"))
-      return "国家专精特新“小巨人”企业";
     if (gapText.includes("专精特新中小企业"))
       return "北京市专精特新中小企业认定";
+    if (gapText.includes("小巨人"))
+      return "国家专精特新“小巨人”企业";
     return null;
   }
+  // 梯队前置链（定稿口径）：重点小巨人=小巨人认定次年；小巨人须先有专精称号次年；
+  // 专精须先有创新型/科技型称号（库内无对应政策，按次年计）。
+  var LADDER_PREREQ = {
+    "专精特新重点“小巨人”企业": { qual: "专精特新小巨人", policy: "国家专精特新“小巨人”企业" },
+    "国家专精特新“小巨人”企业": { qual: "专精特新中小企业", policy: "北京市专精特新中小企业认定" }
+  };
   function suggestYear(policy, result, profile, depth) {
     const base = nextWindowYear(parseWindow(policy.time));
+    let year = base;
+    const ladder = LADDER_PREREQ[policy.name];
+    if (ladder && depth < 3 && !profile.qualifications.includes(ladder.qual)) {
+      const pp = POLICIES.find((x) => x.name === ladder.policy && x.district === null);
+      if (pp) {
+        const pr = matchPolicy(pp, profile);
+        const prereqYear = pr.status === "已持有" ? base - 1 : suggestYear(pp, pr, profile, depth + 1);
+        year = Math.max(year, prereqYear + 1);
+      }
+    }
+    if (policy.name === "北京市专精特新中小企业认定" && !profile.qualifications.includes("专精特新中小企业") && !profile.qualifications.includes("创新型中小企业") && !profile.qualifications.includes("科技型中小企业")) {
+      year = Math.max(year, base + 1);
+    }
     if (result.status !== "差条件")
-      return base;
+      return Math.min(MAX_YEAR, year);
     let delay = 0;
     for (const g of result.gaps) {
       let d = 1;
@@ -5907,7 +5976,7 @@ window.LIB = (() => {
       } else if (g.kind === "prereq") {
         const pn = prereqPolicyName(g.text);
         let prereqYear = base;
-        if (pn && depth < 3) {
+        if (pn && pn !== policy.name && depth < 3) {
           const pp = POLICIES.find((x) => x.name === pn && x.district === null);
           if (pp) {
             const pr = matchPolicy(pp, profile);
@@ -5919,7 +5988,7 @@ window.LIB = (() => {
       }
       delay = Math.max(delay, d);
     }
-    return Math.min(MAX_YEAR, base + delay);
+    return Math.min(MAX_YEAR, Math.max(year, base + delay));
   }
   function suggestTiming(policy, result, profile) {
     if (result.status === "已持有")
@@ -5971,7 +6040,7 @@ window.LIB = (() => {
       { label: "企业名称", value: profile.name },
       {
         label: "成立年限",
-        value: profile.foundedYear != null && age != null ? `${age} 年（${profile.foundedYear} 年成立）` : ""
+        value: profile.foundedYear != null ? `${profile.foundedYear} 年` : ""
       },
       { label: "注册资本", value: profile.registeredCapital },
       {
@@ -5979,7 +6048,7 @@ window.LIB = (() => {
         value: profile.registeredAddress && profile.mailAddress ? `注册地址：${profile.registeredAddress}／通讯地址：${profile.mailAddress}` : profile.registeredAddress || (profile.mailAddress ? `通讯地址：${profile.mailAddress}` : "")
       },
       { label: "主营业务", value: profile.mainProduct },
-      { label: "所属行业", value: industryFullLabel(profile) },
+      { label: "所属行业", value: industryFullLabel(profile).replace(/^\d+\s+/, "").replace(/（[A-Z]\s+([^）]+)）/, "（$1）").replace(/；中类：/, "；").replace(/\d{3}\s+/g, "") },
       { label: "知识产权/标准制定", value: ipParts.join("、") },
       { label: "人员规模", value: staff },
       { label: "已获荣誉", value: profile.qualifications.join("、") },
@@ -6218,19 +6287,21 @@ window.LIB = (() => {
       prevDept = r.policy.dept;
       const sumRid = ridFor(r.policy);
       if (sumRid)
-        setCellLink(doc, tcs[2], r.policy.name, sumRid);
+        setCellLink(doc, tcs[2], planDisplayName(r.policy, r), sumRid);
       else
-        setCellText(doc, tcs[2], r.policy.name);
+        setCellText(doc, tcs[2], planDisplayName(r.policy, r));
       setCellText(doc, tcs[3], planYear(r, profile));
       setCellText(doc, tcs[4], r.policy.cat);
     });
     fillRows(detTbl, included.length, (tcs, i) => {
       const r = included[i];
+      const py = planYear(r, profile).replace(/年$/, "");
+      const detTime = /^(\d{1,2}—\d{1,2}月|\d{1,2}月|按当年通知为准)/.test(r.policy.time) ? `${py}年${r.policy.time === "按当年通知为准" ? "（按当年通知为准）" : r.policy.time}` : r.policy.time;
       const vals = [
         String(i + 1),
-        r.policy.name,
+        planDisplayName(r.policy, r),
         r.policy.auth,
-        r.policy.time,
+        detTime,
         r.policy.cond,
         r.policy.type,
         r.policy.ben
