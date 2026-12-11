@@ -389,10 +389,26 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
   }
 }
 .lib-rail { min-width: 0; }
-.lib-filter { padding: 18px 0; border-bottom: 1px solid var(--border); }
+.lib-filter { padding: 8px 0; }
 .lib-filter:first-child { padding-top: 2px; }
-.lib-filter:last-child { border-bottom: none; }
-.lib-filter-title { font-size: 14px; line-height: 1.5; margin: 0 0 10px; color: var(--text); }
+.lib-filter-head {
+  display: flex; width: 100%; align-items: center; gap: 10px;
+  border: 1px solid var(--border); border-radius: 999px; background: var(--surface);
+  padding: 9px 16px; font-size: 14px; color: var(--text); text-align: left;
+  transition: border-color 0.2s;
+}
+.lib-filter-head:hover { border-color: var(--leaf); }
+.lib-filter-title { font-size: 14px; line-height: 1.5; color: var(--text); flex-shrink: 0; }
+.lib-filter-cur {
+  margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
+  white-space: nowrap; font-size: 13px; color: var(--dim);
+}
+.lib-filter-cur.on { color: var(--accent); font-weight: 500; }
+.lib-filter-head .chev { flex-shrink: 0; color: var(--dim); }
+.lib-filter-panel {
+  margin-top: 8px; border: 1px solid var(--border); border-radius: 16px;
+  background: var(--surface); padding: 10px;
+}
 .lib-filter-search {
   height: 36px; padding: 6px 14px; border-radius: 999px;
   box-shadow: none; font-size: 13px; margin-bottom: 10px;
