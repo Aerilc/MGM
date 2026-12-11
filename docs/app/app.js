@@ -594,10 +594,14 @@ function renderLibrary(root) {
   }
   function paintResults() {
     const rows = filteredRows();
-    root.querySelector("#lib-count").textContent = rows.length + " 条" + (libState.zone ? " · " + zoneName(libState.zone) : "");
-    root.querySelector("#lib-list").innerHTML = rows.slice(0, libState.limit).map((a) => articleRowHTML(a, today)).join("");
+    const lc = root.querySelector("#lib-count");
+    lc.textContent = libState.zone ? zoneName(libState.zone) : "";
+    lc.style.display = libState.zone ? "" : "none";
+    root.querySelector("#lib-list").innerHTML = rows.length
+      ? rows.slice(0, libState.limit).map((a) => articleRowHTML(a, today)).join("")
+      : '<p class="dim" style="padding:16px 0">没有符合条件的条目。</p>';
     const more = root.querySelector("#lib-more");
-    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">再显示 100 条（已显示 ' + libState.limit + " / " + rows.length + "）</button>" : "";
+    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">再显示 100 条</button>' : "";
     if (rows.length > libState.limit) more.querySelector("button").addEventListener("click", () => { libState.limit += 100; paintResults(); });
   }
   paintClear();
@@ -1021,7 +1025,7 @@ function renderSelfEval(root) {
   const listWrap = el("<div></div>");
   root.appendChild(listWrap);
   function paintGroups() {
-    hint.textContent = filtered.length + " 条，" +
+    hint.textContent =
       (evalState.level === "区级" ? "按区分组，选对应的区展开看它的政策" : evalState.level ? "按主管部门分组" : "市级按主管部门分组、区级按区分组") +
       "，组内按截止日期排。点组标题展开。";
     // recompute groups (q may have changed)
@@ -1044,7 +1048,7 @@ function renderSelfEval(root) {
     gs.forEach((g) => {
       const sec = el('<section class="group"></section>');
       const expanded = evalState.expanded.has(g.key);
-      const head = el('<button type="button" class="group-head" aria-expanded="' + expanded + '" aria-label="' + esc(g.label) + "（" + g.items.length + '）"><span class="glabel">' + esc(g.label) + "（" + g.items.length + "）</span>" + CHEV + "</button>");
+      const head = el('<button type="button" class="group-head" aria-expanded="' + expanded + '" aria-label="' + esc(g.label) + '"><span class="glabel">' + esc(g.label) + "</span>" + CHEV + "</button>");
       head.querySelector(".chev").classList.toggle("open", expanded);
       head.addEventListener("click", () => {
         if (evalState.expanded.has(g.key)) evalState.expanded.delete(g.key); else evalState.expanded.add(g.key);
