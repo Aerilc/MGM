@@ -1218,17 +1218,20 @@ function loadQualValues() {
       gaoxin: (raw && raw.gaoxin) || {},
       zhuanjing: (raw && raw.zhuanjing) || {},
       kexiao: (raw && raw.kexiao) || {},
+      chuangxin: (raw && raw.chuangxin) || {},
     };
-  } catch (e) { return { gaoxin: {}, zhuanjing: {}, kexiao: {} }; }
+  } catch (e) { return { gaoxin: {}, zhuanjing: {}, kexiao: {}, chuangxin: {} }; }
 }
-const qualState = { mode: "qual", tab: "gaoxin", values: loadQualValues() };
+const qualState = { mode: "qual", tab: "kexiao", values: loadQualValues() };
 function saveQualValues() { try { localStorage.setItem(LS_QUAL, JSON.stringify(qualState.values)); } catch (e) {} }
 
 /*QUAL-LOGIC-START*/
-/* 三套资质自评判定逻辑（纯函数，可独立实测）
+/* 四套资质自评判定逻辑（纯函数，可独立实测）
    高新：国科发火〔2016〕32号＋工作指引（国科发火〔2016〕195号）创新能力评价表
    专精特新中小：工信部企业〔2026〕2号附件1六项；评价指标体系暂按企业〔2022〕63号附件2十三项实现
-   科技型中小：国科发政〔2017〕115号评价指标与直通车 */
+   科技型中小：国科发政〔2017〕115号评价指标与直通车
+   创新型中小：企业〔2026〕2号第30条明确新标准发布前继续按原标准，评价指标按企业〔2022〕63号附件1；
+   通用申报要求按企业〔2026〕2号第11条核对 */
 function qFilled(v) { return v !== null && v !== undefined && v !== ""; }
 function qNum(v) { return qFilled(v) && !isNaN(Number(v)) ? Number(v) : null; }
 function qPct(x) { return (Math.round(x * 10) / 10) + "%"; }
@@ -1577,6 +1580,124 @@ function evalKexiao(v) {
     "科技人员占比低于10%该项为0分、直接不通过；研发投入占销售收入6%或占成本费用30%可拿满50分。"));
   return { items: items, score: { label: "综合评价得分", floor: total.floor, ceil: total.ceil, max: 100, threshold: 60 } };
 }
+
+/* ---------- 创新型中小企业（企业〔2026〕2号第30条过渡口径） ---------- */
+function evalChuangxin(v) {
+  const items = [];
+  const revenue = qNum(v.revenue), rd = qNum(v.rd);
+  const mainGrowth = qNum(v.mainGrowth), debtRatio = qNum(v.debtRatio);
+  const mainRatio = qNum(v.mainRatio), equity3y = qNum(v.equity3y);
+  const yesStatus = (x) => x === "yes" ? "pass" : x === "no" ? "fail" : "unknown";
+  const noneStatus = (x) => x === "none" ? "pass" : x === "yes" ? "fail" : "unknown";
+  const basicStatus = qCombine([
+    yesStatus(v.smeEligible), noneStatus(v.creditStatus),
+    v.forbidden === "no" ? "pass" : v.forbidden === "yes" ? "fail" : "unknown",
+    noneStatus(v.complianceAccident),
+  ]);
+  items.push(qItem("基本申报条件", basicStatus,
+    "中小企业划型与独立法人资格：" + (v.smeEligible === "yes" ? "符合" : v.smeEligible === "no" ? "不符合" : "未确认") +
+      "；经营异常名录/严重失信主体名单：" + (v.creditStatus === "none" ? "未被列入" : v.creditStatus === "yes" ? "已被列入" : "未确认") +
+      "；产品（服务）类别：" + (v.forbidden === "no" ? "不属于禁止、限制或淘汰类" : v.forbidden === "yes" ? "属于禁止、限制或淘汰类" : "未确认") +
+      "；近三年重大合规事项：" + (v.complianceAccident === "none" ? "未发生" : v.complianceAccident === "yes" ? "发生过" : "未确认"),
+    "先核对中小企业划型、经营异常与严重失信状态；产品（服务）属禁止、限制或淘汰类，或近三年有重大合规事项的，不能按创新型中小企业评价。"));
+
+  const ipScore = qSelectScore(v.ipLevel,
+    { highValue: 20, selfIp1: 15, ip1: 10, ip2: 5, none: 0 }, 20);
+  let rdRatio = null, rdScore;
+  if (revenue !== null && revenue > 0 && rd !== null) {
+    rdRatio = rd / revenue * 100;
+    rdScore = qBand(rdRatio, [[5, 20], [3, 15], [2, 10], [1, 5]], 20);
+  } else rdScore = { floor: 0, ceil: 20 };
+  const innovation = qSumComps([ipScore, rdScore]);
+
+  const growthScore = qBand(mainGrowth, [[15, 20], [10, 15], [5, 10], [0, 5]], 20);
+  let debtScore;
+  if (debtRatio === null) debtScore = { floor: 0, ceil: 10 };
+  else {
+    const score = debtRatio <= 55 ? 10 : debtRatio <= 75 ? 5 : 0;
+    debtScore = { floor: score, ceil: score };
+  }
+  const growth = qSumComps([growthScore, debtScore]);
+
+  let fieldScore;
+  if (v.strategicField === "strategic") fieldScore = { floor: 10, ceil: 10 };
+  else if (v.strategicField === "other") fieldScore = { floor: 5, ceil: 5 };
+  else fieldScore = { floor: 5, ceil: 10 };
+  const mainScore = qBand(mainRatio, [[70, 20], [60, 15], [55, 10], [50, 5]], 20);
+  const professional = qSumComps([fieldScore, mainScore]);
+  const total = qSumComps([innovation, growth, professional]);
+
+  let directStatus, directDetail;
+  const directLabels = {
+    award: "近三年内获得过国家级或省级科技奖励",
+    honor: "拥有有效期内的高新技术企业、国家级技术创新示范企业、知识产权优势企业或知识产权示范企业荣誉",
+    institute: "拥有经认定的省部级以上研发机构",
+  };
+  if (directLabels[v.directCondition]) {
+    directStatus = "pass";
+    directDetail = "满足直接公告条件：" + directLabels[v.directCondition];
+  } else if (v.directCondition === "equity") {
+    if (equity3y === null) {
+      directStatus = "unknown";
+      directDetail = "选择了股权融资直接条件，但近三年新增股权融资实缴额未填，要求 ≥500 万元";
+    } else if (equity3y >= 500) {
+      directStatus = "pass";
+      directDetail = "满足直接公告条件：近三年新增股权融资实缴 " + equity3y + " 万元 ≥500 万元";
+    } else {
+      directStatus = "fail";
+      directDetail = "近三年新增股权融资实缴 " + equity3y + " 万元，未达直接公告条件要求的 500 万元";
+    }
+  } else if (v.directCondition === "none") {
+    directStatus = "fail";
+    directDetail = "不满足四项直接公告条件，按评价得分判定";
+  } else {
+    directStatus = "unknown";
+    directDetail = "直接公告条件未确认";
+  }
+
+  const scoreRoutePass = total.floor >= 60 && innovation.floor >= 20 &&
+    growth.floor >= 15 && professional.floor >= 15;
+  const scoreRouteFail = total.ceil < 60 || innovation.ceil < 20 ||
+    growth.ceil < 15 || professional.ceil < 15;
+  const announcementStatus = directStatus === "pass" || scoreRoutePass ? "pass" :
+    directStatus === "fail" && scoreRouteFail ? "fail" : "unknown";
+  const categoryStatus = (comp, threshold) => {
+    if (directStatus === "pass") return "pass";
+    const status = qScoreStatus(comp.floor, comp.ceil, threshold);
+    return status === "fail" && directStatus === "unknown" ? "unknown" : status;
+  };
+  const directNote = directStatus === "pass" ? "；已满足直接公告条件，本类分数不作限制" :
+    directStatus === "unknown" ? "；直接公告条件未确认，分数不足时仍待确认" : "";
+
+  items.push(qItem("创新能力指标≥20分", categoryStatus(innovation, 20),
+    "知识产权 " + ipScore.floor + "/20、研发费用占比 " + rdScore.floor + "/20，合计 " +
+      innovation.floor + "/40" +
+      (innovation.ceil > innovation.floor ? "（补齐未填项最高 " + innovation.ceil + " 分）" : "") +
+      "，要求 ≥20 分；研发费用占比 " + (rdRatio === null ? "未算出" : qPct(rdRatio)) + directNote,
+    "创新能力先看知识产权档位和研发占比：Ⅰ类高价值20分、自主研发Ⅰ类15分、Ⅰ类10分、Ⅱ类5分；研发占比5%以上20分，3%以上15分。"));
+  items.push(qItem("成长性指标≥15分", categoryStatus(growth, 15),
+    "主营业务收入增长率 " + growthScore.floor + "/20、资产负债率 " + debtScore.floor +
+      "/10，合计 " + growth.floor + "/30" +
+      (growth.ceil > growth.floor ? "（补齐未填项最高 " + growth.ceil + " 分）" : "") +
+      "，要求 ≥15 分；主营增长率 " + (mainGrowth === null ? "未填" : qPct(mainGrowth)) +
+      "，资产负债率 " + (debtRatio === null ? "未填" : qPct(debtRatio)) + directNote,
+    "成长性靠主营增长率和负债率两项：增长率15%以上20分、10%以上15分；资产负债率55%及以下10分、75%及以下5分。"));
+  items.push(qItem("专业化指标≥15分", categoryStatus(professional, 15),
+    "主导产品所属领域 " + fieldScore.floor + "/10、主营业务收入占比 " + mainScore.floor +
+      "/20，合计 " + professional.floor + "/30" +
+      (professional.ceil > professional.floor ? "（补齐未填项最高 " + professional.ceil + " 分）" : "") +
+      "，要求 ≥15 分；所属领域 " +
+      (v.strategicField === "strategic" ? "属于《战略性新兴产业分类》" :
+        v.strategicField === "other" ? "属于其他领域" : "未确认") +
+      "，主营占比 " + (mainRatio === null ? "未填" : qPct(mainRatio)) + directNote,
+    "专业化先核对主导产品是否属于《战略性新兴产业分类》，再看主营占比：70%以上20分、60%以上15分、55%以上10分、50%以上5分。"));
+  items.push(qItem("公告条件（总分与三类门槛，或直接条件）", announcementStatus,
+    "评价总分 " + total.floor + "/100" +
+      (total.ceil > total.floor ? "（补齐未填项最高 " + total.ceil + " 分）" : "") +
+      "，要求总分 ≥60 分且创新能力 ≥20 分、成长性 ≥15 分、专业化 ≥15 分；" + directDetail,
+    "总分和三类门槛要同时达到；有科技奖励、有效期内相关荣誉、省部级以上研发机构，或近三年股权融资实缴500万元以上的，可走直接公告条件。"));
+  return { items: items, score: { label: "评价得分", floor: total.floor, ceil: total.ceil, max: 100, threshold: 60 } };
+}
 /*QUAL-LOGIC-END*/
 
 /* ---------- 字段定义（prefill 从企业档案带入，writeBack 回存同名字段） ---------- */
@@ -1600,6 +1721,14 @@ const qPf = {
     ? Math.max(0, (p.totalPatents || 0) - (p.inventionPatents || 0)) + (p.softwareCopyrights || 0) : null,
   regYears: (p) => p.foundedYear ? Math.max(0, Number(shanghaiToday().slice(0, 4)) - p.foundedYear) : null,
   qual: (name) => (p) => (p.qualifications || []).indexOf(name) > -1 ? "yes" : null,
+  ipLevelInnov: (p) => {
+    if (p.inventionPatents != null && p.inventionPatents >= 1) return "ip1";
+    const ip2 = qPf.ip2est(p);
+    if (ip2 != null && ip2 >= 1) return "ip2";
+    if (p.inventionPatents != null && ip2 != null) return "none";
+    return null;
+  },
+  directInnov: (p) => (p.qualifications || []).indexOf("高新技术企业") > -1 ? "honor" : null,
 };
 const QUAL_DEFS = {
   gaoxin: {
@@ -1711,6 +1840,58 @@ const QUAL_DEFS = {
         { value: "mid", label: "一般" }, { value: "weak", label: "较弱" }, { value: "none", label: "无" } ] },
     ],
   },
+  chuangxin: {
+    label: "创新型中小企业",
+    basis: "工信部《优质中小企业梯度培育管理办法》（企业〔2026〕2号）第30条及原《优质中小企业梯度培育管理暂行办法》（企业〔2022〕63号）附件1",
+    note: "2026版未单列创新型评价附件，第30条明确相关新文件发布前继续按原标准开展；本页评价指标按63号附件1逐项测算，通用申报要求按2026版第11条核对。",
+    minFilled: 6,
+    evaluate: evalChuangxin,
+    fields: [
+      { key: "smeEligible", label: "是否在境内依法设立、具有独立法人资格且符合中小企业划型", type: "select", options: Q_YNU },
+      { key: "creditStatus", label: "是否被列入经营异常名录或严重失信主体名单", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "none", label: "未被列入" },
+        { value: "yes", label: "已被列入" }, { value: "unknown", label: "不确定" } ] },
+      { key: "forbidden", label: "产品（服务）是否属于国家禁止、限制或淘汰类", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "no", label: "不属于" },
+        { value: "yes", label: "属于" }, { value: "unknown", label: "不确定" } ] },
+      { key: "complianceAccident", label: "近三年是否发生较大生产安全事故、重大网络和数据安全事件、重大环境违法、严重质量问题或严重违反行业管理规定", type: "select", options: [
+        { value: "", label: "请选择" }, { value: "none", label: "没有" },
+        { value: "yes", label: "有" }, { value: "unknown", label: "不确定" } ] },
+      { key: "ipLevel", label: "与主导产品相关的有效知识产权情况", type: "select",
+        hint: "Ⅰ类高价值20分、自主研发Ⅰ类15分、Ⅰ类10分、Ⅱ类5分；已按档案专利数预填档位，请核对类型",
+        prefill: qPf.ipLevelInnov, options: [
+          { value: "", label: "请选择" }, { value: "highValue", label: "Ⅰ类高价值知识产权1项以上" },
+          { value: "selfIp1", label: "自主研发的Ⅰ类知识产权1项以上" },
+          { value: "ip1", label: "Ⅰ类知识产权1项以上" },
+          { value: "ip2", label: "Ⅱ类知识产权1项以上" }, { value: "none", label: "无" } ] },
+      { key: "revenue", label: "上年度营业收入（万元）", type: "num", prefill: qPf.revenue, writeBack: "revenue" },
+      { key: "rd", label: "上年度研发费用（万元）", type: "num",
+        hint: "与营业收入算研发占比：5%以上20分、3%以上15分、2%以上10分、1%以上5分",
+        prefill: qPf.rdExpense, writeBack: "rdExpense" },
+      { key: "mainGrowth", label: "上年度主营业务收入增长率（%）", type: "num",
+        hint: "15%以上20分、10%以上15分、5%以上10分、0%以上5分" },
+      { key: "debtRatio", label: "上年度资产负债率（%）", type: "num",
+        hint: "55%及以下10分、75%及以下5分、75%以上0分" },
+      { key: "strategicField", label: "主导产品所属领域情况", type: "select", options: [
+        { value: "", label: "请选择" },
+        { value: "strategic", label: "属于《战略性新兴产业分类》" },
+        { value: "other", label: "属于其他领域" },
+        { value: "unknown", label: "不确定" } ] },
+      { key: "mainRatio", label: "上年度主营业务收入占比（%）", type: "num",
+        hint: "70%以上20分、60%以上15分、55%以上10分、50%以上5分" },
+      { key: "directCondition", label: "直接公告条件", type: "select",
+        hint: "满足任一项可直接公告，不受评价得分限制",
+        prefill: qPf.directInnov, options: [
+          { value: "", label: "请选择" }, { value: "none", label: "不满足直接公告条件" },
+          { value: "award", label: "近三年内获得过国家级或省级科技奖励" },
+          { value: "honor", label: "拥有有效期内的高新技术企业、国家级技术创新示范企业、知识产权优势企业或知识产权示范企业荣誉" },
+          { value: "institute", label: "拥有经认定的省部级以上研发机构" },
+          { value: "equity", label: "近三年新增股权融资实缴500万元以上" },
+          { value: "unknown", label: "不确定" } ] },
+      { key: "equity3y", label: "近三年新增股权融资实缴额（万元，选填）", type: "num",
+        hint: "合格机构投资者实缴；选择股权融资直接条件时要求 ≥500 万元" },
+    ],
+  },
   kexiao: {
     label: "科技型中小企业",
     basis: "《科技型中小企业评价办法》（国科发政〔2017〕115号）",
@@ -1743,9 +1924,10 @@ const QUAL_DEFS = {
   },
 };
 const QUAL_TABS = [
-  { key: "gaoxin", label: "高新技术企业" },
-  { key: "zhuanjing", label: "专精特新中小企业" },
   { key: "kexiao", label: "科技型中小企业" },
+  { key: "chuangxin", label: "创新型中小企业" },
+  { key: "zhuanjing", label: "专精特新中小企业" },
+  { key: "gaoxin", label: "高新技术企业" },
 ];
 
 function qualModeToggle() {
@@ -1779,6 +1961,13 @@ const QUAL_SECTIONS = {
     ["知识产权与市场", ["ip1", "ipApplied", "ipExempt", "marketShare"]],
     ["评价指标补充", ["mainGrowth", "fieldType", "digitalLevel", "qualityMgmt", "netMargin",
       "staffTotal", "rdStaff", "rdOrgLevel", "ipLevel", "featureListing", "featureTransform", "featureContest"]],
+  ],
+  chuangxin: [
+    ["基本申报条件", ["smeEligible", "creditStatus", "forbidden", "complianceAccident"]],
+    ["创新能力", ["ipLevel", "revenue", "rd"]],
+    ["成长性", ["mainGrowth", "debtRatio"]],
+    ["专业化", ["strategicField", "mainRatio"]],
+    ["直接公告条件", ["directCondition", "equity3y"]],
   ],
   kexiao: [
     ["规模情况", ["staffTotal", "sales", "assets"]],
