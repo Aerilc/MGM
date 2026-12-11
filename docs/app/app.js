@@ -395,7 +395,7 @@ function buildSingleSelect(opts) {
   function paintBtn() {
     const cur = current();
     btn.innerHTML = '<span class="truncate">' + esc(cur ? cur.label : "全部") + "</span>" +
-      '<span class="ssel-right">' + (cur && cur.count != null ? '<span class="small">' + cur.count + "</span>" : "") + CHEV + "</span>";
+      '<span class="ssel-right">' + CHEV + "</span>";
     btn.querySelector(".chev").classList.toggle("open", open);
     btn.setAttribute("aria-expanded", String(open));
   }
@@ -404,7 +404,7 @@ function buildSingleSelect(opts) {
     opts.options.forEach((o) => {
       const sel = o.value === opts.value;
       h += '<button type="button" class="opt' + (sel ? " selected" : "") + '" role="option" aria-selected="' + sel + '" data-v="' + esc(o.value) + '">' +
-        '<span class="truncate">' + esc(o.label) + "</span>" + (o.count != null ? '<span class="cnt">' + o.count + "</span>" : "") + "</button>";
+        '<span class="truncate">' + esc(o.label) + "</span></button>";
     });
     h += "</div>";
     if (cancellable && opts.value !== "") {
@@ -473,8 +473,7 @@ function renderMonitor(root) {
   const minLeft = cd.length ? Math.min.apply(null, cd.map((a) => daysLeft(a.de, today))) : null;
   const from7 = addDays(today, -7);
   const n7 = arts.filter((a) => a.d && a.d >= from7 && a.d <= today).length;
-  const maxFound = arts.reduce((m, a) => (a.f && a.f > m ? a.f : m), "");
-  root.innerHTML = pageTitle("今日动态", "共收录 " + arts.length + " 条" + (maxFound ? " · 更新至 " + maxFound : "")) +
+  root.innerHTML = pageTitle("今日动态") +
     '<div class="stats">' +
     '<div class="stat-card"><div class="stat-num">' + cd.length + '</div><div class="stat-cap">正在申报 · 30 天内截止</div></div>' +
     '<div class="stat-card"><div class="stat-num">' + (minLeft == null ? "—" : minLeft) + '</div><div class="stat-cap">' +
@@ -489,7 +488,7 @@ function renderMonitor(root) {
   const daybar = root.querySelector("#mon-daybar");
   const prev = el('<button type="button" class="btn-small">前一天</button>');
   prev.addEventListener("click", () => pickDay(addDays(monState.day, -1)));
-  const dateIn = el('<input type="date" class="input" style="width:auto;border-radius:999px;padding:6px 16px" aria-label="选择发现日期">');
+  const dateIn = el('<input type="date" class="input" style="width:auto;border-radius:999px;padding:6px 16px" aria-label="选择日期">');
   dateIn.value = monState.day; dateIn.max = today;
   dateIn.addEventListener("change", () => { if (dateIn.value) pickDay(dateIn.value); });
   const next = el('<button type="button" class="btn-small">后一天</button>');
@@ -523,13 +522,13 @@ function renderMonitor(root) {
 }
 
 /* ================= 政策库 ================= */
-const libState = { q: "", zone: "", family: "", time: "", upd: "", sort: "urgency", limit: 100 };
+const libState = { q: "", zone: "", family: "", time: "", sort: "urgency", limit: 100 };
 function renderLibrary(root) {
   const today = shanghaiToday();
   const arts = S.data.articles;
   const zoneCache = new Map();
   const zoneOf = (a) => { let z = zoneCache.get(a); if (z === undefined) { z = classify(a, today); zoneCache.set(a, z); } return z; };
-  root.innerHTML = pageTitle("政策库", "全部 " + arts.length + " 条") +
+  root.innerHTML = pageTitle("政策库") +
     '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、区域、主管部门（Ctrl+K）">' +
     '<div class="filter-panel" id="lib-filters"></div>' +
     '<p class="dim" id="lib-count" style="margin:12px 0 0"></p>' +
@@ -538,21 +537,6 @@ function renderLibrary(root) {
   qIn.value = libState.q;
   qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 100; paintResults(); });
 
-  const zoneCounts = new Map(), familyCounts = new Map();
-  arts.forEach((a) => {
-    const z = zoneOf(a); zoneCounts.set(z, (zoneCounts.get(z) || 0) + 1);
-    familyCounts.set(a.fm, (familyCounts.get(a.fm) || 0) + 1);
-  });
-  const updCounts = {
-    today: arts.filter((a) => a.f === today).length,
-    yday: arts.filter((a) => a.f === addDays(today, -1)).length,
-    all: arts.filter((a) => a.f).length,
-  };
-  const timeCounts = {
-    d7: arts.filter((a) => a.d && a.d >= addDays(today, -7)).length,
-    d30: arts.filter((a) => a.d && a.d >= addDays(today, -30)).length,
-    old: arts.filter((a) => a.d && a.d < addDays(today, -30)).length,
-  };
   const F = root.querySelector("#lib-filters");
   const mk = (label, key, options, cancellable) => {
     const o = {
@@ -562,18 +546,13 @@ function renderLibrary(root) {
     const s = buildSingleSelect(o);
     F.appendChild(s); return s;
   };
-  mk("分区", "zone", [{ value: "", label: "全部", count: arts.length }, ...ZONES.map((z) => ({ value: z.k, label: z.name, count: zoneCounts.get(z.k) || 0 }))]);
-  mk("类别", "family", [{ value: "", label: "全部", count: arts.length }, ...FAMILIES.map((f) => ({ value: f, label: familyLabel(f), count: familyCounts.get(f) || 0 }))]);
+  mk("分区", "zone", [{ value: "", label: "全部" }, ...ZONES.map((z) => ({ value: z.k, label: z.name }))]);
+  mk("类别", "family", [{ value: "", label: "全部" }, ...FAMILIES.map((f) => ({ value: f, label: familyLabel(f) }))]);
   mk("时间", "time", [
-    { value: "", label: "全部时间", count: arts.length },
-    { value: "7", label: "近 7 天", count: timeCounts.d7 },
-    { value: "30", label: "近 30 天", count: timeCounts.d30 },
-    { value: "old", label: "更早", count: timeCounts.old },
-  ]);
-  mk("更新", "upd", [
-    { value: "today", label: "今日新增", count: updCounts.today },
-    { value: "yday", label: "昨日新增", count: updCounts.yday },
-    { value: "all", label: "全部条目", count: updCounts.all },
+    { value: "", label: "全部时间" },
+    { value: "7", label: "近 7 天" },
+    { value: "30", label: "近 30 天" },
+    { value: "old", label: "更早" },
   ]);
   mk("排序", "sort", [
     { value: "urgency", label: "紧急度" },
@@ -583,10 +562,10 @@ function renderLibrary(root) {
   const clearWrap = el('<div style="display:flex;justify-content:flex-end;padding-top:8px"></div>');
   F.appendChild(clearWrap);
   function paintClear() {
-    const has = libState.q || libState.zone || libState.family || libState.time || libState.upd;
+    const has = libState.q || libState.zone || libState.family || libState.time;
     clearWrap.innerHTML = has ? '<button type="button" class="btn-small">清空全部筛选</button>' : "";
     if (has) clearWrap.querySelector("button").addEventListener("click", () => {
-      Object.assign(libState, { q: "", zone: "", family: "", time: "", upd: "", limit: 100 });
+      Object.assign(libState, { q: "", zone: "", family: "", time: "", limit: 100 });
       renderLibrary(root);
     });
   }
@@ -599,9 +578,6 @@ function renderLibrary(root) {
       if (libState.time === "7" && !(a.d && a.d >= addDays(today, -7))) return false;
       if (libState.time === "30" && !(a.d && a.d >= addDays(today, -30))) return false;
       if (libState.time === "old" && !(a.d && a.d < addDays(today, -30))) return false;
-      if (libState.upd === "today" && a.f !== today) return false;
-      if (libState.upd === "yday" && a.f !== addDays(today, -1)) return false;
-      if (libState.upd === "all" && !a.f) return false;
       return true;
     });
     const byDateDesc = (x, y) => { const a = x.d || "", b = y.d || ""; return a === b ? 0 : a < b ? 1 : -1; };
@@ -689,7 +665,7 @@ function renderMatch(root) {
   const notIncluded = rows.filter((r) => !r.included);
   const counts = matchCounts(rows);
   const step = matchState.step;
-  let h = pageTitle("智能匹配", "政策库共 " + LIB.POLICIES.length + " 条，按企业信息逐条判定。");
+  let h = pageTitle("智能匹配", "按企业信息逐条判定。");
   h += '<nav class="stepnav" aria-label="匹配步骤">' + MATCH_STEPS.map((label, i) =>
     '<button type="button" data-step="' + i + '"' + (step === i ? ' class="active" aria-current="step"' : "") + ">" + (i + 1) + ". " + label + "</button>").join("") + "</nav>";
   h += '<div id="match-body"></div>';
@@ -1014,7 +990,7 @@ function renderSelfEval(root) {
     if (lv !== 0) return lv;
     return (x.items[0].de || "9999") < (y.items[0].de || "9999") ? -1 : 1;
   });
-  let h = pageTitle("资质自评", "现在可以申报的政策共 " + open.length + " 条，随每日更新自动增减。点开一条，按它的条件逐条自评。");
+  let h = pageTitle("资质自评", "现在可以申报的政策，点开一条，按它的条件逐条自评。");
   root.innerHTML = h;
   const toolbar = el('<div class="se-toolbar"></div>');
   toolbar.appendChild(qualModeToggle());
@@ -1027,9 +1003,9 @@ function renderSelfEval(root) {
   });
   toolbar.appendChild(q);
   const chips = el('<div class="level-chips se-levels" role="group" aria-label="按级别筛选"></div>');
-  const chipDefs = [["", "全部", open.length], ...levelsPresent.map((l) => [l, l, levelCounts.get(l)])];
-  chipDefs.forEach(([v, label, count]) => {
-    const b = el('<button type="button" aria-pressed="' + (evalState.level === v) + '" aria-label="' + esc(label) + " " + count + ' 条" class="' + (evalState.level === v ? "active" : "") + '">' + esc(label) + " " + count + "</button>");
+  const chipDefs = [["", "全部"], ...levelsPresent.map((l) => [l, l])];
+  chipDefs.forEach(([v, label]) => {
+    const b = el('<button type="button" aria-pressed="' + (evalState.level === v) + '" aria-label="' + esc(label) + '" class="' + (evalState.level === v ? "active" : "") + '">' + esc(label) + "</button>");
     b.addEventListener("click", () => {
       evalState.level = v;
       evalState.expanded = evalState.q.trim() ? new Set(groups.map((g) => g.key)) : new Set();
