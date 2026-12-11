@@ -564,7 +564,7 @@ function libCardHTML(a, today) {
     '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
     (meta ? '<div class="lib-card-meta">' + meta + "</div>" : "") + "</article>";
 }
-const libState = { q: "", zone: "", level: "", region: "", dept: "", sort: "urgency", limit: 100 };
+const libState = { q: "", zone: "", level: "", region: "", dept: "", sort: "date", limit: 100 };
 const LIB_HOT_WORDS = ["专精特新", "高新技术企业", "贷款贴息", "首台套", "研发费用", "人才"];
 function buildFilterBlock(refreshers, title, groups, getValue, onPick, searchable, extra) {
   const block = el('<section class="lib-filter"></section>');
