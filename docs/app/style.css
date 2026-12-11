@@ -398,6 +398,8 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
   transition: border-color 0.2s;
 }
 .lib-filter-head:hover { border-color: var(--leaf); }
+.lib-filter-head:disabled { opacity: 0.55; cursor: not-allowed; }
+.lib-filter-head:disabled:hover { border-color: var(--border); }
 .lib-filter-title { font-size: 14px; line-height: 1.5; color: var(--text); flex-shrink: 0; }
 .lib-filter-cur {
   margin-left: auto; min-width: 0; overflow: hidden; text-overflow: ellipsis;
