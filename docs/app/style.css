@@ -284,15 +284,60 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .rhythm-row { display: flex; flex-wrap: wrap; gap: 0 12px; border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; }
 .loading { padding: 40px 0; font-size: 14px; color: var(--dim); }
 
+/* ---------- 资质自评工具栏（在申报政策） ---------- */
+.se-toolbar { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 16px; margin: 2px 0 4px; }
+.se-toolbar .level-chips { margin-top: 0; }
+.se-toolbar .level-chips button { padding: 8px 18px; }
+.se-search { width: 360px; max-width: 100%; height: 40px; padding: 8px 18px; box-shadow: none; }
+
 /* ---------- 资质自评（按资质） ---------- */
-.qual-layout { display: grid; gap: 24px; margin-top: 20px; align-items: start; }
+.qual-tabs { margin: 16px 0 14px; padding-bottom: 12px; }
+.qual-meta { margin: 0; max-width: 900px; }
+.qual-layout { display: grid; gap: 24px; margin-top: 18px; align-items: start; max-width: 1300px; }
 @media (min-width: 1100px) {
-  .qual-layout { grid-template-columns: minmax(0, 1fr) 380px; }
+  .qual-layout { grid-template-columns: minmax(0, 1fr) 372px; gap: 36px; }
   .qual-result { position: sticky; top: 24px; }
 }
+.qual-form { min-width: 0; max-width: 860px; }
+.qual-form .section-h {
+  margin: 28px 0 0; padding-bottom: 8px; font-size: 15px;
+  border-bottom: 1px solid var(--border);
+}
+.qual-form .section-h:first-child { margin-top: 2px; }
+.qual-grid { display: grid; gap: 18px 28px; margin-top: 16px; align-items: start; }
+@media (min-width: 640px) {
+  .qual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .qual-wide { grid-column: 1 / -1; }
+}
+.qual-field .flabel {
+  display: block; margin-bottom: 6px; font-size: 13.5px; line-height: 1.5; color: var(--text);
+}
+@media (min-width: 640px) {
+  /* 标签区定高两行，同行控件齐平 */
+  .qual-grid .qual-field .flabel { min-height: 3em; }
+  .qual-grid .qual-wide .flabel { min-height: 0; }
+}
+.qual-field .input {
+  height: 40px; max-width: 100%; padding: 8px 14px; border-radius: 12px;
+  box-shadow: none; font-size: 14px;
+}
+.qual-field .hint { margin-top: 6px; max-width: 360px; line-height: 1.6; }
+.qual-wide .hint { max-width: 560px; }
+.seg {
+  display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%;
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface); padding: 3px;
+}
+.seg button {
+  border: none; background: transparent; border-radius: 999px; min-height: 30px;
+  padding: 4px 14px; font-size: 13.5px; color: var(--dim); transition: all 0.2s;
+}
+.seg button:hover { color: var(--accent); }
+.seg button.active { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+#se-form { max-width: 860px; }
+#se-form .input { height: 40px; padding: 8px 14px; border-radius: 12px; box-shadow: none; }
 .qual-result {
   border: 1px solid var(--border); border-radius: 24px; background: var(--surface);
-  padding: 20px; font-size: 14px; line-height: 1.8; color: var(--text);
+  padding: 20px; font-size: 13.5px; line-height: 1.65; color: var(--text);
   box-shadow: 0 12px 40px rgba(44,62,45,0.06);
 }
 .qual-conclusion { font-family: var(--font-serif); font-size: 20px; font-weight: 600; margin: 0; }
@@ -315,6 +360,7 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
   border-radius: 999px; padding: 0 8px; margin-left: 8px; vertical-align: 2px;
 }
 .fill-badge.on { color: var(--accent); border-color: var(--leaf); }
-.checks { display: flex; flex-direction: column; gap: 8px; }
+.checks { display: grid; gap: 8px 28px; }
+@media (min-width: 640px) { .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; line-height: 1.6; }
 .checks input { margin-top: 4px; accent-color: var(--accent); }
