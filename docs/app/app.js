@@ -409,6 +409,11 @@ function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
   const arts = S.data.articles;
+  /* 日期可选范围 = 数据实际覆盖区间：最早为数据里最早的新增日期（运行时计算），最晚为今天 */
+  let earliestDay = today;
+  arts.forEach((a) => { if (a.f && a.f < earliestDay) earliestDay = a.f; });
+  if (monState.day < earliestDay) monState.day = earliestDay;
+  if (monState.day > today) monState.day = today;
   const cd = arts.filter((a) => a.st === "申报中" && a.de && daysLeft(a.de, today) >= 0 && daysLeft(a.de, today) <= 30);
   const minLeft = cd.length ? Math.min.apply(null, cd.map((a) => daysLeft(a.de, today))) : null;
   const from7 = addDays(today, -7);
@@ -427,9 +432,10 @@ function renderMonitor(root) {
 
   const daybar = root.querySelector("#mon-daybar");
   const prev = el('<button type="button" class="btn-plain">前一天</button>');
+  prev.disabled = monState.day <= earliestDay;
   prev.addEventListener("click", () => pickDay(addDays(monState.day, -1)));
   const dateIn = el('<input type="date" class="input mon-date" aria-label="选择日期">');
-  dateIn.value = monState.day; dateIn.max = today;
+  dateIn.value = monState.day; dateIn.min = earliestDay; dateIn.max = today;
   dateIn.addEventListener("change", () => { if (dateIn.value) pickDay(dateIn.value); });
   const next = el('<button type="button" class="btn-plain">后一天</button>');
   next.disabled = monState.day >= today;
@@ -440,7 +446,7 @@ function renderMonitor(root) {
     back.addEventListener("click", () => pickDay(today));
     daybar.appendChild(back);
   }
-  function pickDay(d) { monState.day = d; monState.showAll = false; renderMonitor(root); }
+  function pickDay(d) { monState.day = d < earliestDay ? earliestDay : d > today ? today : d; monState.showAll = false; renderMonitor(root); }
   function dayLabel(day) {
     if (day === today) return "今日（" + day + "）";
     if (day === addDays(today, -1)) return "昨日（" + day + "）";
