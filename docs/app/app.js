@@ -613,6 +613,30 @@ function renderLibrary(root) {
     .concat([...regionSet].filter((r) => LIB_REGION_ORDER.indexOf(r) < 0).sort());
   const deptOptions = [...deptCount.keys()]
     .sort((x, y) => deptCount.get(y) - deptCount.get(x) || (x < y ? -1 : 1));
+  const deptByRegion = new Map(), deptByLevel = new Map();
+  arts.forEach((a) => {
+    const d = deptOf(a); if (!d) return;
+    const r = regionOf(a), lv = levelOf(a);
+    if (r) { if (!deptByRegion.has(r)) deptByRegion.set(r, new Map());
+      const m = deptByRegion.get(r); m.set(d, (m.get(d) || 0) + 1); }
+    if (!deptByLevel.has(lv)) deptByLevel.set(lv, new Map());
+    const m2 = deptByLevel.get(lv); m2.set(d, (m2.get(d) || 0) + 1);
+  });
+  const sortDepts = (m) => m ? [...m.keys()].sort((x, y) => m.get(y) - m.get(x) || (x < y ? -1 : 1)) : [];
+  // 主管部门联动：市级/国家级直接可选（列该层级主管部门）；
+  // 区级或未选层级须先选所在地区，选项只列该地区主管部门。
+  function deptEnabled() {
+    return libState.level === "市级" || libState.level === "国家级" || !!libState.region;
+  }
+  function allowedDepts() {
+    if (libState.level === "市级" || libState.level === "国家级")
+      return sortDepts(deptByLevel.get(libState.level));
+    if (libState.region) return sortDepts(deptByRegion.get(libState.region));
+    return [];
+  }
+  function validateDept() {
+    if (libState.dept && allowedDepts().indexOf(libState.dept) < 0) libState.dept = "";
+  }
 
   root.innerHTML = pageTitle("政策库") +
     '<div class="lib-layout"><aside class="lib-rail" id="lib-rail" aria-label="筛选"></aside>' +
@@ -641,8 +665,8 @@ function renderLibrary(root) {
   sortSel.addEventListener("change", () => { libState.sort = sortSel.value; libState.limit = 100; paintResults(); });
 
   const refreshers = [];
-  function refreshAll() { refreshers.forEach((p) => p()); paintTags(); paintResults(); }
-  function filterBlock(title, groups, getValue, onPick, searchable) {
+  function refreshAll() { validateDept(); refreshers.forEach((p) => p()); paintTags(); paintResults(); }
+  function filterBlock(title, groups, getValue, onPick, searchable, extra) {
     const block = el('<section class="lib-filter"></section>');
     const head = el('<button type="button" class="lib-filter-head" aria-haspopup="listbox" aria-expanded="false"></button>');
     head.setAttribute("aria-label", title);
@@ -659,22 +683,26 @@ function renderLibrary(root) {
     }
     const list = el('<div class="lib-opts lib-opts-scroll"></div>');
     panel.appendChild(list);
+    const groupsNow = () => (typeof groups === "function" ? groups() : groups);
     function curLabel() {
       const cur = getValue();
-      for (const g of groups) for (const o of g.options) if (o.value === cur) return o.label;
+      for (const g of groupsNow()) for (const o of g.options) if (o.value === cur) return o.label;
       return "全部";
     }
     function paintHead() {
       const cur = getValue();
+      const dis = !!(extra && extra.disabled && extra.disabled());
+      head.disabled = dis;
       head.innerHTML = '<span class="lib-filter-title">' + esc(title) + "</span>" +
-        '<span class="lib-filter-cur' + (cur ? " on" : "") + '">' + esc(curLabel()) + "</span>" + CHEV;
+        '<span class="lib-filter-cur' + (cur && !dis ? " on" : "") + '">' +
+        esc(dis && extra.hint ? extra.hint : curLabel()) + "</span>" + CHEV;
       head.querySelector(".chev").classList.toggle("open", open);
       head.setAttribute("aria-expanded", String(open));
     }
     function paintList() {
       const cur = getValue();
       let h = "";
-      groups.forEach((g) => {
+      groupsNow().forEach((g) => {
         const opts = query ? g.options.filter((o) => o.label.indexOf(query) > -1) : g.options;
         if (!opts.length) return;
         if (g.sub) h += '<p class="lib-opt-sub">' + esc(g.sub) + "</p>";
@@ -717,10 +745,11 @@ function renderLibrary(root) {
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(regionOptions.map((v) => ({ value: v, label: v }))) },
   ], () => libState.region, pick("region"), true));
-  rail.appendChild(filterBlock("主管部门", [
+  rail.appendChild(filterBlock("主管部门", () => [
     { sub: null, options: [{ value: "", label: "全部" }]
-      .concat(deptOptions.map((v) => ({ value: v, label: v }))) },
-  ], () => libState.dept, pick("dept"), true));
+      .concat(allowedDepts().map((v) => ({ value: v, label: v }))) },
+  ], () => libState.dept, pick("dept"), true,
+  { disabled: () => !deptEnabled(), hint: "先选所在地区" }));
 
   function paintTags() {
     const tags = [];
