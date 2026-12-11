@@ -919,9 +919,11 @@ function computeRows() {
   const visible = LIB.visiblePolicies(profile);
   const rows = visible.map((policy) => {
     const result = LIB.matchPolicy(policy, profile);
+    const taxReason = policy.dept === "财政部/国家税务总局" ? "税务优惠类政策，规划书定稿口径默认不列入（需要可加回）" : null;
+    const districtReason = policy.district ? "区级政策，规划书定稿口径默认不列入（需要可加回）" : null;
     const excludeReason = result.status === "已持有" ? null :
-      (LIB.specialistExcludeReason(policy, profile) ?? LIB.autoExcludeReason(policy, profile));
-    let included = !excludeReason && result.status !== "已持有";
+      (taxReason ?? districtReason ?? LIB.specialistExcludeReason(policy, profile) ?? LIB.autoExcludeReason(policy, profile));
+    let included = !excludeReason && (result.status !== "已持有" || LIB.heldMaintenanceIncluded(policy, profile) || LIB.heldStillListed(policy, profile));
     if (adj.removed.indexOf(policy.key) > -1) included = false;
     if (adj.added.indexOf(policy.key) > -1) included = true;
     return { policy, result, excludeReason, included };
@@ -1174,7 +1176,7 @@ function renderMatch(root) {
     const bookRows = included.filter((r) => !isMianShenJiXiang(r.policy));
     const mianCount = included.length - bookRows.length;
     const wrap = el('<div></div>');
-    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的 ' + bookRows.length + " 条生成 Word 规划书" + (mianCount ? "（另有 " + mianCount + " 条免申即享政策不用申报，不进规划书）" : "") + "，包含企业信息快照、申报节奏总表、逐条展开、缺口清单与补数建议、已持有资质五部分。政策名称可点击查看官方原文。</p>"));
+    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的 ' + bookRows.length + " 条生成 Word 规划书" + (mianCount ? "（另有 " + mianCount + " 条免申即享政策不用申报，不进规划书）" : "") + "，包含公司概况、项目规划总表、项目明细与咨询建议。政策名称可点击查看官方原文。</p>"));
     const btns = el('<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px"></div>');
     const gen = el('<button type="button" class="btn-primary">生成并下载规划书（Word）</button>');
     gen.disabled = !bookRows.length;
