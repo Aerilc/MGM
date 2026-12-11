@@ -1,6 +1,6 @@
 /* 今日动态与匹配（静态版）—— Lumina 有机风：奶油底、苔藓绿、宋体标题、大圆角、绿调柔和阴影 */
 :root {
-  color-scheme: light dark;
+  color-scheme: light;
   --cream: #faf6f1;
   --sand: #e8dfd3;
   --moss: #4a6b4a;
@@ -20,19 +20,6 @@
   --font-sans: "Noto Sans SC", "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", system-ui, sans-serif;
   --font-serif: "Noto Serif SC", "Songti SC", "SimSun", serif;
 }
-@media (prefers-color-scheme: dark) {
-  :root {
-    --bg: #1e2b20;
-    --surface: #2c3e2d;
-    --text: #faf6f1;
-    --dim: #c9d4c5;
-    --border: rgba(168, 197, 160, 0.22);
-    --accent: #a8c5a0;
-    --on-accent: #2c3e2d;
-    --sand: #3a4f3b;
-    --leaf: #a8c5a0;
-  }
-}
 * { box-sizing: border-box; }
 html, body { margin: 0; padding: 0; }
 body {
@@ -47,13 +34,6 @@ body {
     radial-gradient(480px 440px at 108% 88%, rgba(196, 164, 132, 0.22), transparent 70%);
   background-attachment: fixed;
   min-height: 100vh;
-}
-@media (prefers-color-scheme: dark) {
-  body {
-    background-image:
-      radial-gradient(560px 480px at -120px -140px, rgba(107, 143, 113, 0.18), transparent 70%),
-      radial-gradient(480px 440px at 108% 88%, rgba(139, 111, 92, 0.16), transparent 70%);
-  }
 }
 h1, h2, h3 { font-family: var(--font-serif); font-weight: 600; letter-spacing: 0.02em; }
 ::selection { background: rgba(168, 197, 160, 0.45); }
@@ -347,7 +327,6 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .qual-conclusion.pass { color: var(--accent); }
 .qual-conclusion.fail { color: #a33b2a; }
 .qual-conclusion.unknown { color: var(--dim); }
-@media (prefers-color-scheme: dark) { .qual-conclusion.fail { color: #e8a08d; } }
 .cond-list { margin: 12px 0 0; padding: 0; list-style: none; }
 .cond-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
 .cond-list li:last-child { border-bottom: none; }
@@ -357,7 +336,6 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .cond-tag.pass { color: var(--accent); font-weight: 500; }
 .cond-tag.fail { background: rgba(163,59,42,0.12); color: #a33b2a; font-weight: 500; }
-@media (prefers-color-scheme: dark) { .cond-tag.fail { color: #e8a08d; } }
 .fill-badge {
   font-size: 11px; color: var(--dim); border: 1px solid var(--border);
   border-radius: 999px; padding: 0 8px; margin-left: 8px; vertical-align: 2px;
@@ -446,7 +424,6 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 }
 .lib-status.live { color: var(--accent); font-weight: 500; }
 .lib-money { color: var(--earth); font-weight: 500; }
-@media (prefers-color-scheme: dark) { .lib-money { color: var(--gold); } }
 
 /* ---------- 窄屏补强 ---------- */
 @media (max-width: 640px) {
