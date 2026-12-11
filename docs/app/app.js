@@ -433,7 +433,8 @@ function buildSingleSelect(opts) {
 function fieldWrap(label, control, hint) {
   const w = el('<label class="field"><span class="flabel">' + esc(label) + "</span></label>");
   w.appendChild(control);
-  if (hint) { const s = el('<span class="hint">' + esc(hint) + "</span>"); w.appendChild(s); }
+  const s = el('<span class="hint">' + esc(hint || "") + "</span>");
+  w.appendChild(s);
   return w;
 }
 function textInput(value, ariaLabel, onChange, placeholder) {
@@ -1122,7 +1123,7 @@ function renderSelfEvalDetail(root, selected, today) {
     verdictBox.querySelector("#se-save").addEventListener("click", (e) => { saveProfile(); e.target.textContent = "已保存"; setTimeout(() => { e.target.textContent = "保存填写的信息"; }, 1500); });
   }
   const upd = (patch) => { setProfile(patch); paintVerdict(); };
-  const g = el('<div class="grid2" style="margin-top:16px"></div>');
+  const g = el('<div class="grid2" style="margin-top:4px"></div>');
   form.appendChild(g);
   if (fields.includes("district")) {
     g.appendChild(fieldWrap("注册区", selectInput(profile.district, "注册区",
@@ -1950,7 +1951,7 @@ function renderQualEval(root) {
       });
       wrap.appendChild(box);
     }
-    if (f.hint) wrap.appendChild(el('<span class="hint">' + esc(f.hint) + "</span>"));
+    wrap.appendChild(el('<span class="hint">' + esc(f.hint || "") + "</span>"));
     grid.appendChild(wrap);
   });
   formBox.appendChild(progress);
