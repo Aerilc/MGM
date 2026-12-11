@@ -591,7 +591,8 @@ const libState = { q: "", zone: "", level: "", region: "", dept: "", sort: "urge
 const LIB_HOT_WORDS = ["专精特新", "高新技术企业", "贷款贴息", "首台套", "研发费用", "人才"];
 function renderLibrary(root) {
   const today = shanghaiToday();
-  const arts = S.data.articles;
+  if (libState.zone === "wind") libState.zone = "";
+  const arts = S.data.articles.filter((a) => classify(a, today) !== "wind");
   const cached = (fn) => {
     const cache = new Map();
     return (a) => { let v = cache.get(a); if (v === undefined) { v = fn(a); cache.set(a, v); } return v; };
@@ -643,17 +644,34 @@ function renderLibrary(root) {
   function refreshAll() { refreshers.forEach((p) => p()); paintTags(); paintResults(); }
   function filterBlock(title, groups, getValue, onPick, searchable) {
     const block = el('<section class="lib-filter"></section>');
-    block.innerHTML = '<h3 class="lib-filter-title">' + esc(title) + "</h3>";
-    let query = "";
+    const head = el('<button type="button" class="lib-filter-head" aria-haspopup="listbox" aria-expanded="false"></button>');
+    head.setAttribute("aria-label", title);
+    const panel = el('<div class="lib-filter-panel" role="listbox" style="display:none"></div>');
+    panel.setAttribute("aria-label", title);
+    block.appendChild(head); block.appendChild(panel);
+    let query = "", open = false;
+    const dd = registerDropdown(block, panel, () => { open = false; paintHead(); });
     if (searchable) {
-      const s = el('<input class="input lib-filter-search" type="search" aria-label="搜索' + esc(title) +
+      const sIn = el('<input class="input lib-filter-search" type="search" aria-label="搜索' + esc(title) +
         '" placeholder="搜' + esc(title) + '">');
-      s.addEventListener("input", () => { query = s.value.trim(); paint(); });
-      block.appendChild(s);
+      sIn.addEventListener("input", () => { query = sIn.value.trim(); paintList(); });
+      panel.appendChild(sIn);
     }
-    const list = el('<div class="lib-opts' + (searchable ? " lib-opts-scroll" : "") + '"></div>');
-    block.appendChild(list);
-    function paint() {
+    const list = el('<div class="lib-opts lib-opts-scroll"></div>');
+    panel.appendChild(list);
+    function curLabel() {
+      const cur = getValue();
+      for (const g of groups) for (const o of g.options) if (o.value === cur) return o.label;
+      return "全部";
+    }
+    function paintHead() {
+      const cur = getValue();
+      head.innerHTML = '<span class="lib-filter-title">' + esc(title) + "</span>" +
+        '<span class="lib-filter-cur' + (cur ? " on" : "") + '">' + esc(curLabel()) + "</span>" + CHEV;
+      head.querySelector(".chev").classList.toggle("open", open);
+      head.setAttribute("aria-expanded", String(open));
+    }
+    function paintList() {
       const cur = getValue();
       let h = "";
       groups.forEach((g) => {
@@ -662,7 +680,7 @@ function renderLibrary(root) {
         if (g.sub) h += '<p class="lib-opt-sub">' + esc(g.sub) + "</p>";
         opts.forEach((o) => {
           const on = o.value === cur;
-          h += '<button type="button" class="lib-opt' + (on ? " on" : "") + '" aria-pressed="' + on +
+          h += '<button type="button" class="lib-opt' + (on ? " on" : "") + '" role="option" aria-selected="' + on +
             '" data-v="' + esc(o.value) + '">' + esc(o.label) + "</button>";
         });
       });
@@ -670,8 +688,15 @@ function renderLibrary(root) {
       list.querySelectorAll(".lib-opt").forEach((b) => b.addEventListener("click", () => {
         const v = b.getAttribute("data-v");
         onPick(v !== "" && v === getValue() ? "" : v);
+        dd.close();
       }));
     }
+    function paint() { paintHead(); paintList(); }
+    head.addEventListener("click", () => {
+      if (open) { dd.close(); return; }
+      if (openDropdown) openDropdown.close();
+      open = true; panel.style.display = "block"; openDropdown = dd; paint();
+    });
     paint();
     refreshers.push(paint);
     return block;
@@ -681,7 +706,7 @@ function renderLibrary(root) {
   rail.appendChild(filterBlock("申报状态", [
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(["cd", "money", "end"].map((k) => ({ value: k, label: zoneName(k) }))) },
-    { sub: "文件类别", options: ["fresh", "win", "rule", "wind"].map((k) => ({ value: k, label: zoneName(k) })) },
+    { sub: "文件类别", options: ["fresh", "win", "rule"].map((k) => ({ value: k, label: zoneName(k) })) },
   ], () => libState.zone, pick("zone"), false));
   rail.appendChild(filterBlock("政策层级", [
     { sub: null, options: [{ value: "", label: "全部" }]
@@ -773,6 +798,40 @@ function renderLibrary(root) {
   }
   paintTags();
   paintResults();
+}
+
+/* ================= 新闻与数据 ================= */
+const newsState = { q: "", limit: 100 };
+function renderNews(root) {
+  const today = shanghaiToday();
+  const items = S.data.articles
+    .filter((a) => classify(a, today) === "wind")
+    .sort((x, y) => { const a = x.d || "", b = y.d || ""; return a === b ? 0 : a < b ? 1 : -1; });
+  root.innerHTML = pageTitle("新闻与数据") +
+    '<input id="news-q" class="input search-input" aria-label="搜索新闻与数据" placeholder="搜索标题、主管部门">' +
+    '<div id="news-list" style="margin-top:8px"></div><div id="news-more" style="margin-top:16px"></div>';
+  const qIn = root.querySelector("#news-q");
+  qIn.value = newsState.q;
+  qIn.addEventListener("input", () => { newsState.q = qIn.value; newsState.limit = 100; paint(); });
+  function paint() {
+    const q = newsState.q.trim().toLowerCase();
+    const rows = q ? items.filter((a) => (a.t + " " + (libDeptOf(a) || "")).toLowerCase().indexOf(q) > -1) : items;
+    root.querySelector("#news-list").innerHTML = rows.length
+      ? rows.slice(0, newsState.limit).map((a) => {
+          const gv = libDeptOf(a);
+          const meta = (gv ? "<span>" + esc(gv) + "</span>" : "") +
+            (a.d ? "<span>发布 " + esc(a.d) + "</span>" : "");
+          return '<div class="arow"><div class="arow-main"><a class="arow-title" href="' + esc(a.u) +
+            '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
+            (meta ? '<div class="arow-meta">' + meta + "</div>" : "") + "</div></div>";
+        }).join("")
+      : '<p class="dim" style="padding:16px 0">没有符合条件的条目。</p>';
+    const more = root.querySelector("#news-more");
+    more.innerHTML = rows.length > newsState.limit ? '<button type="button" class="btn-plain">显示更多</button>' : "";
+    if (rows.length > newsState.limit)
+      more.querySelector("button").addEventListener("click", () => { newsState.limit += 100; paint(); });
+  }
+  paint();
 }
 
 /* ================= 全局搜索（Ctrl+K） ================= */
@@ -2330,6 +2389,7 @@ const NAV = [
   { key: "monitor", label: "今日动态", icon: '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>' },
   { key: "match", label: "智能匹配", icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>' },
   { key: "library", label: "政策库", icon: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>' },
+  { key: "news", label: "新闻与数据", icon: '<path d="M4 5h13v14H6a2 2 0 0 1-2-2z"/><path d="M17 8h2a1 1 0 0 1 1 1v8a2 2 0 0 1-2 2"/><path d="M7 9h7M7 13h7M7 17h4"/>' },
   { key: "selfeval", label: "资质自评", icon: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5h6"/><path d="m9.5 13 2 2 3.5-4"/>' },
 ];
 function navIcon(inner) {
@@ -2357,6 +2417,7 @@ function renderView() {
   }
   if (S.view === "monitor") renderMonitor(root);
   else if (S.view === "library") renderLibrary(root);
+  else if (S.view === "news") renderNews(root);
   else if (S.view === "match") renderMatch(root);
   else if (S.view === "selfeval") renderSelfEval(root);
 }
