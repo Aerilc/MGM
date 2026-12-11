@@ -1,5 +1,5 @@
 "use strict";
-/* 政策监测与匹配 —— 静态版应用逻辑 */
+/* 今日动态与匹配 —— 静态版应用逻辑 */
 const LIB = window.LIB;
 
 /* ================= utilities ================= */
@@ -463,7 +463,7 @@ function pageTitle(title, desc) {
   return '<div class="page-title"><div><h1>' + esc(title) + "</h1>" + (desc ? "<p>" + esc(desc) + "</p>" : "") + "</div></div>";
 }
 
-/* ================= 政策监测 ================= */
+/* ================= 今日动态 ================= */
 const monState = { day: null, showAll: false };
 function renderMonitor(root) {
   const today = shanghaiToday();
@@ -474,15 +474,15 @@ function renderMonitor(root) {
   const from7 = addDays(today, -7);
   const n7 = arts.filter((a) => a.d && a.d >= from7 && a.d <= today).length;
   const maxFound = arts.reduce((m, a) => (a.f && a.f > m ? a.f : m), "");
-  root.innerHTML = pageTitle("政策监测", "共收录 " + arts.length + " 条" + (maxFound ? " · 更新至 " + maxFound : "")) +
+  root.innerHTML = pageTitle("今日动态", "共收录 " + arts.length + " 条" + (maxFound ? " · 更新至 " + maxFound : "")) +
     '<div class="stats">' +
     '<div class="stat-card"><div class="stat-num">' + cd.length + '</div><div class="stat-cap">正在申报 · 30 天内截止</div></div>' +
     '<div class="stat-card"><div class="stat-num">' + (minLeft == null ? "—" : minLeft) + '</div><div class="stat-cap">' +
       (minLeft == null ? "暂无 30 天内截止的项目" : minLeft === 0 ? "天 · 就在今天到期" : "天 · 最近一项的剩余时间") + "</div></div>" +
     '<div class="stat-card"><div class="stat-num">' + n7 + '</div><div class="stat-cap">近 7 天新发 · 按发布日期 ' + from7 + " 至 " + today + "</div></div>" +
     "</div>" +
-    '<h2 class="section-h" style="margin-top:32px">新到</h2>' +
-    '<p class="dim" style="margin:4px 0 0">按发现日期选一天，只列那天新到的条目。</p>' +
+    '<h2 class="section-h" style="margin-top:32px">按天看新增</h2>' +
+    '<p class="dim" style="margin:4px 0 0">选一天，只列那天新增的条目，默认是今天。</p>' +
     '<div id="mon-daybar" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"></div>' +
     '<section id="mon-daylist" style="margin-top:16px"></section>';
 
@@ -573,7 +573,7 @@ function renderLibrary(root) {
   mk("更新", "upd", [
     { value: "today", label: "今日新增", count: updCounts.today },
     { value: "yday", label: "昨日新增", count: updCounts.yday },
-    { value: "all", label: "全部新到", count: updCounts.all },
+    { value: "all", label: "全部条目", count: updCounts.all },
   ]);
   mk("排序", "sort", [
     { value: "urgency", label: "紧急度" },
@@ -1014,7 +1014,7 @@ function renderSelfEval(root) {
     if (lv !== 0) return lv;
     return (x.items[0].de || "9999") < (y.items[0].de || "9999") ? -1 : 1;
   });
-  let h = pageTitle("资质自评", "现在可以申报的政策共 " + open.length + " 条，来自政策监测的在申报项目，监测更新后这里自动增减。点开一条，按它的条件逐条自评。");
+  let h = pageTitle("资质自评", "现在可以申报的政策共 " + open.length + " 条，随每日更新自动增减。点开一条，按它的条件逐条自评。");
   root.innerHTML = h;
   const toolbar = el('<div class="se-toolbar"></div>');
   toolbar.appendChild(qualModeToggle());
@@ -1990,7 +1990,7 @@ function renderQualEval(root) {
 
 /* ================= nav & boot ================= */
 const NAV = [
-  { key: "monitor", label: "政策监测", icon: '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>' },
+  { key: "monitor", label: "今日动态", icon: '<path d="M3 12h4l2.5-6 4 12L16 12h5"/>' },
   { key: "match", label: "智能匹配", icon: '<circle cx="12" cy="12" r="8"/><circle cx="12" cy="12" r="3.5"/>' },
   { key: "library", label: "政策库", icon: '<path d="M5 4h11a3 3 0 0 1 3 3v13H8a3 3 0 0 1-3-3z"/><path d="M5 17a3 3 0 0 1 3-3h11"/>' },
   { key: "selfeval", label: "资质自评", icon: '<rect x="6" y="4" width="12" height="17" rx="2"/><path d="M9 4.5h6"/><path d="m9.5 13 2 2 3.5-4"/>' },
