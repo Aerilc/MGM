@@ -410,9 +410,9 @@ function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
   const arts = S.data.articles;
-  /* 日期可选范围 = 数据实际覆盖区间：最早为数据里最早的发布日期（运行时计算），最晚为今天 */
+  /* 日期可选范围 = 数据实际覆盖区间：最早为数据里最早的新增日期（运行时计算），最晚为今天 */
   let earliestDay = today;
-  arts.forEach((a) => { if (a.d && a.d < earliestDay) earliestDay = a.d; });
+  arts.forEach((a) => { if (a.f && a.f < earliestDay) earliestDay = a.f; });
   if (monState.day < earliestDay) monState.day = earliestDay;
   if (monState.day > today) monState.day = today;
   const cd = arts.filter((a) => a.st === "申报中" && a.de && daysLeft(a.de, today) >= 0 && daysLeft(a.de, today) <= 30);
@@ -426,8 +426,8 @@ function renderMonitor(root) {
       (minLeft == null ? "暂无 30 天内截止的项目" : minLeft === 0 ? "天 · 就在今天到期" : "天 · 最近一项的剩余时间") + "</div></div>" +
     '<div class="stat-card"><div class="stat-num">' + n7 + '</div><div class="stat-cap">近 7 天新发 · 按发布日期 ' + from7 + " 至 " + today + "</div></div>" +
     "</div>" +
-    '<h2 class="section-h" style="margin-top:32px">按天看发布</h2>' +
-    '<p class="dim" style="margin:4px 0 0">选一天，只列那天发布的条目，默认是今天。</p>' +
+    '<h2 class="section-h" style="margin-top:32px">按天看新增</h2>' +
+    '<p class="dim" style="margin:4px 0 0">选一天，只列那天新增的条目，默认是今天。</p>' +
     '<div id="mon-daybar" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"></div>' +
     '<section id="mon-daylist" style="margin-top:16px"></section>';
 
@@ -455,10 +455,10 @@ function renderMonitor(root) {
     if (day === addDays(today, -2)) return "前天（" + day + "）";
     return day;
   }
-  const dayItems = arts.filter((a) => a.d === monState.day);
+  const dayItems = arts.filter((a) => a.f === monState.day);
   const list = root.querySelector("#mon-daylist");
   let lh = '<h3 style="font-size:14px;font-weight:500;margin:0 0 4px">' + esc(dayLabel(monState.day)) + " · " + dayItems.length + " 条</h3>";
-  if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有发布的条目。</p>';
+  if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有新增。</p>';
   else {
     lh += "<div>" + (monState.showAll ? dayItems : dayItems.slice(0, 20)).map((a) => articleRowHTML(a, today)).join("") + "</div>";
     if (dayItems.length > 20) lh += '<div style="margin-top:8px"><button type="button" class="btn-small" id="mon-expand">' + (monState.showAll ? "收起" : "展开全部 " + dayItems.length + " 条") + "</button></div>";
