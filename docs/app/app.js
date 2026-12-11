@@ -227,22 +227,22 @@ function classify(a, today) {
   return "end";
 }
 const FAMILIES = ["政策文件", "政策解读", "通知公告", "新闻动态", "数据发布", "互动征集", "申报项目"];
-function familyLabel(fm) { return fm === "申报项目" ? "兑现专区申报项目" : fm; }
+function familyLabel(fm) { return fm; }
 function matchesQuery(a, q) {
   if (!q.trim()) return true;
-  const hay = (a.t + " " + a.o + " " + a.c + " " + (a.rg || "") + " " + (a.gv || "")).toLowerCase();
+  const hay = (a.t + " " + (a.rg || "") + " " + (a.gv || "")).toLowerCase();
   return q.trim().toLowerCase().split(/\s+/).every((w) => hay.indexOf(w) > -1);
 }
 function articleRowHTML(a, today) {
   const left = a.de ? daysLeft(a.de, today) : null;
-  let meta = "<span>" + esc(a.o) + "</span><span>" + esc(a.c) + "</span>";
+  let meta = "";
   if (a.rg) meta += "<span>" + esc(a.rg) + "</span>";
   if (a.gv) meta += "<span>" + esc(a.gv) + "</span>";
   if (a.d) meta += "<span>发布 " + esc(a.d) + "</span>";
   if (a.st) meta += "<span>" + esc(a.st) + "</span>";
   if (a.de) meta += "<span>截止 " + esc(a.de) + (left != null && left >= 0 ? "（剩 " + left + " 天）" : "") + "</span>";
   if (a.mm != null) meta += "<span>最高 " + a.mm + " 万元</span>";
-  return '<div class="arow"><span class="orgdot" aria-hidden="true" style="background:' + orgColor(a.o) + '"></span>' +
+  return '<div class="arow">' +
     '<div class="arow-main"><a class="arow-title" href="' + esc(a.u) + '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
     '<div class="arow-meta">' + meta + "</div></div></div>";
 }
@@ -464,7 +464,7 @@ function pageTitle(title, desc) {
 }
 
 /* ================= 政策监测 ================= */
-const monState = { day: null, showAll: false, showSources: false };
+const monState = { day: null, showAll: false };
 function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
@@ -482,12 +482,9 @@ function renderMonitor(root) {
     '<div class="stat-card"><div class="stat-num">' + n7 + '</div><div class="stat-cap">近 7 天新发 · 按发布日期 ' + from7 + " 至 " + today + "</div></div>" +
     "</div>" +
     '<h2 class="section-h" style="margin-top:32px">新到</h2>' +
-    '<p class="dim" style="margin:4px 0 0">按发现日期选一天，只列那天新抓到的条目。</p>' +
+    '<p class="dim" style="margin:4px 0 0">按发现日期选一天，只列那天新到的条目。</p>' +
     '<div id="mon-daybar" style="margin-top:12px;display:flex;flex-wrap:wrap;align-items:center;gap:8px"></div>' +
-    '<section id="mon-daylist" style="margin-top:16px"></section>' +
-    '<div style="margin-top:40px;display:flex;align-items:center;justify-content:space-between;border-top:1px solid var(--border);padding-top:20px">' +
-    '<h2 style="font-size:16px;margin:0">来源</h2><span id="mon-srcbtn"></span></div>' +
-    '<div id="mon-srclist" style="margin-top:8px"></div>';
+    '<section id="mon-daylist" style="margin-top:16px"></section>';
 
   const daybar = root.querySelector("#mon-daybar");
   const prev = el('<button type="button" class="btn-small">前一天</button>');
@@ -523,35 +520,17 @@ function renderMonitor(root) {
   const exp = list.querySelector("#mon-expand");
   if (exp) exp.addEventListener("click", () => { monState.showAll = !monState.showAll; renderMonitor(root); });
 
-  const srcBtn = root.querySelector("#mon-srcbtn");
-  const sb = el('<button type="button" class="btn-small">' + (monState.showSources ? "收起" : "查看全部 " + S.data.sources.length + " 个来源") + "</button>");
-  sb.addEventListener("click", () => { monState.showSources = !monState.showSources; renderMonitor(root); });
-  srcBtn.appendChild(sb);
-  if (monState.showSources) {
-    const stats = S.data.sources.map((s) => {
-      const items = arts.filter((a) => a.o === s.o && a.c === s.c);
-      const latest = items.reduce((m, a) => (a.d && (!m || a.d > m) ? a.d : m), null);
-      return { s, count: items.length, latest };
-    });
-    root.querySelector("#mon-srclist").innerHTML = stats.map((x) =>
-      '<div class="srcrow"><span class="orgdot" aria-hidden="true" style="background:' + orgColor(x.s.o) + ';margin-top:0;align-self:center"></span>' +
-      '<a href="' + esc(x.s.u) + '" target="_blank" rel="noreferrer">' + esc(x.s.o) + " · " + esc(x.s.c) + "</a>" +
-      '<span class="small dim">收录 ' + x.count + " 条</span>" +
-      (x.latest ? '<span class="small dim">最近发布 ' + esc(x.latest) + "</span>" : "") +
-      '<span class="small dim">最近抓取' + (x.s.s === "ok" ? "成功" : "：" + esc(x.s.s)) + "</span></div>"
-    ).join("");
-  }
 }
 
 /* ================= 政策库 ================= */
-const libState = { q: "", zone: "", family: "", org: "", time: "", upd: "", sort: "urgency", limit: 100 };
+const libState = { q: "", zone: "", family: "", time: "", upd: "", sort: "urgency", limit: 100 };
 function renderLibrary(root) {
   const today = shanghaiToday();
   const arts = S.data.articles;
   const zoneCache = new Map();
   const zoneOf = (a) => { let z = zoneCache.get(a); if (z === undefined) { z = classify(a, today); zoneCache.set(a, z); } return z; };
   root.innerHTML = pageTitle("政策库", "全部 " + arts.length + " 条") +
-    '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、机构、栏目、区域、主管部门（Ctrl+K）">' +
+    '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、区域、主管部门（Ctrl+K）">' +
     '<div class="filter-panel" id="lib-filters"></div>' +
     '<p class="dim" id="lib-count" style="margin:12px 0 0"></p>' +
     '<div id="lib-list"></div><div id="lib-more" style="margin-top:16px"></div>';
@@ -559,13 +538,11 @@ function renderLibrary(root) {
   qIn.value = libState.q;
   qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 100; paintResults(); });
 
-  const zoneCounts = new Map(), familyCounts = new Map(), orgCounts = new Map();
+  const zoneCounts = new Map(), familyCounts = new Map();
   arts.forEach((a) => {
     const z = zoneOf(a); zoneCounts.set(z, (zoneCounts.get(z) || 0) + 1);
     familyCounts.set(a.fm, (familyCounts.get(a.fm) || 0) + 1);
-    orgCounts.set(a.o, (orgCounts.get(a.o) || 0) + 1);
   });
-  const orgs = [...new Set(arts.map((a) => a.o))];
   const updCounts = {
     today: arts.filter((a) => a.f === today).length,
     yday: arts.filter((a) => a.f === addDays(today, -1)).length,
@@ -587,7 +564,6 @@ function renderLibrary(root) {
   };
   mk("分区", "zone", [{ value: "", label: "全部", count: arts.length }, ...ZONES.map((z) => ({ value: z.k, label: z.name, count: zoneCounts.get(z.k) || 0 }))]);
   mk("类别", "family", [{ value: "", label: "全部", count: arts.length }, ...FAMILIES.map((f) => ({ value: f, label: familyLabel(f), count: familyCounts.get(f) || 0 }))]);
-  mk("来源", "org", [{ value: "", label: "全部", count: arts.length }, ...orgs.map((o) => ({ value: o, label: o, count: orgCounts.get(o) || 0 }))]);
   mk("时间", "time", [
     { value: "", label: "全部时间", count: arts.length },
     { value: "7", label: "近 7 天", count: timeCounts.d7 },
@@ -607,10 +583,10 @@ function renderLibrary(root) {
   const clearWrap = el('<div style="display:flex;justify-content:flex-end;padding-top:8px"></div>');
   F.appendChild(clearWrap);
   function paintClear() {
-    const has = libState.q || libState.zone || libState.family || libState.org || libState.time || libState.upd;
+    const has = libState.q || libState.zone || libState.family || libState.time || libState.upd;
     clearWrap.innerHTML = has ? '<button type="button" class="btn-small">清空全部筛选</button>' : "";
     if (has) clearWrap.querySelector("button").addEventListener("click", () => {
-      Object.assign(libState, { q: "", zone: "", family: "", org: "", time: "", upd: "", limit: 100 });
+      Object.assign(libState, { q: "", zone: "", family: "", time: "", upd: "", limit: 100 });
       renderLibrary(root);
     });
   }
@@ -620,7 +596,6 @@ function renderLibrary(root) {
       if (!matchesQuery(a, libState.q)) return false;
       if (libState.zone && zoneOf(a) !== libState.zone) return false;
       if (libState.family && a.fm !== libState.family) return false;
-      if (libState.org && a.o !== libState.org) return false;
       if (libState.time === "7" && !(a.d && a.d >= addDays(today, -7))) return false;
       if (libState.time === "30" && !(a.d && a.d >= addDays(today, -30))) return false;
       if (libState.time === "old" && !(a.d && a.d < addDays(today, -30))) return false;
