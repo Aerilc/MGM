@@ -6,6 +6,159 @@ const LIB = window.LIB;
 function esc(s) {
   return String(s == null ? "" : s).replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
 }
+
+/* 政策原文链接：依据文件标题 → 发布机构官网原文页（逐个核实过的官方地址） */
+const DOC_SRC_URLS = {
+  "2026年北京市高精尖产业发展项目资金和支持中小企业发展资金实施指南（第一批）": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202602/t20260214_4516700.html",
+  "2026年北京市高精尖产业发展项目资金和支持中小企业发展资金实施指南（第二批）": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202607/t20260730_4801241.html",
+  "北京市高精尖产业发展项目资金指南": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202602/t20260214_4516700.html",
+  "北京市西城区支持中小微企业高质量发展的若干措施": "https://www.bjxch.gov.cn/file/zcFile/20260113/1768274488889.pdf",
+  "北京市西城区促进数据产业高质量发展的若干措施": "https://www.bjxch.gov.cn/file/zcFile/20251017/1760693829779101.pdf",
+  "丰台区支持人工智能科技创新和产业创新融合发展的若干措施": "https://www.ncsti.gov.cn/kjdt/tzgg/202602/t20260209_237793.html",
+  "怀柔区促进先进制造业及软件和信息技术服务业高质量发展扶持办法": "https://www.ncsti.gov.cn/kjdt/scyq/hrkxc/yhzc/202508/t20250807_215391.html",
+  "石景山区关于激发企业活力加快发展新质生产力的若干措施": "https://www.bjsjs.gov.cn/gongkai/zcwj/202512/P020251231369516549861.pdf",
+  "顺义区促进高端制造业和先进软件信息业高质量发展的扶持办法": "https://www.ncsti.gov.cn/kjdt/yqdy/syy2/syyzc/202410/t20241012_181877.html",
+  "北京市东城区促进中小企业创新发展的若干措施": "https://www.bjdch.gov.cn/zwgk/zcwj2024/202511/t20251108_4266212.html",
+  "北京市东城区关于推动科技创新发展的若干措施": "https://www.bjdch.gov.cn/zwgk/zcwj2024/202511/t20251114_4281360.html",
+  "北京市东城区推动数字经济产业高质量发展的若干措施": "https://www.bjdch.gov.cn/zwgk/zcwj2024/202511/t20251121_4291891.html",
+  "北京市东城区推动文化产业高质量发展的若干措施": "https://www.bjdch.gov.cn/zwgk/zcwj2024/202511/t20251114_4281386.html",
+  "海淀区支持科技中小企业创新发展的若干措施": "https://www.ncsti.gov.cn/zcfg/zcwj/202510/t20251030_223669.html",
+  "中关村科学城加快建设具有全球影响力人工智能产业高地的若干措施": "https://www.ncsti.gov.cn/zcfg/zcwj/202509/t20250909_218586.html",
+  "昌平区加快高新技术企业培育发展支持办法": "https://www.beijing.gov.cn/zhengce/gfxwj/202305/t20230516_3104753.html",
+  "朝阳区加快推进中小企业梯度培育若干措施": "https://english.bjchy.gov.cn/node/626",
+  "石景山区推进北京国际科技创新中心建设加快创新发展支持办法": "https://www.ncsti.gov.cn/zcfg/zcwj/202206/t20220615_83387.html",
+  "北京经济技术开发区关于进一步激发创新活力打造高精尖产业主阵地的若干意见": "https://www.ncsti.gov.cn/kjdt/yqdy/zcwj/202504/t20250417_201960.html",
+  "优质中小企业梯度培育管理办法": "https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html",
+  "专精特新中小企业认定标准": "https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html",
+  "专精特新“小巨人”企业认定标准": "https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html",
+  "高新技术企业认定管理办法": "https://most.gov.cn/tztg/201602/t20160204_123994.html",
+  "绿色工厂梯度培育及管理暂行办法": "https://www.miit.gov.cn/jgsj/jns/lszz/art/2024/art_2ec4f019980543808c8af6eb33685bb3.html",
+  "关于进一步完善首台（套）重大技术装备首批次新材料保险补偿政策的意见": "http://www.miit.gov.cn/jgsj/ycls/wjfb/art/2024/art_93cf085e7c174a8d96185057c1302583.html",
+  "财政部税务总局关于进一步完善研发费用税前加计扣除政策的公告": "https://www.chinatax.gov.cn/chinatax/n810341/n810765/c102408/202301/c5196137/content.html",
+  "财政部国家税务总局关于软件产品增值税政策的通知": "https://fgk.chinatax.gov.cn/zcfgk/c102416/c5204304/content.html",
+  "财政部税务总局发展改革委工业和信息化部关于促进集成电路产业和软件产业高质量发展企业所得税政策的公告": "http://guangxi.chinatax.gov.cn/zcwj/zxwj/202012/t20201225_328783.html",
+  "北京市促进医疗器械产业高质量发展若干措施": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202511/t20251124_4302358.html",
+  "北京市关于加快打造信息技术应用创新产业高地的若干政策措施": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202305/t20230511_3092996.html",
+  "北京市支持科技服务业高质量发展若干措施": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202501/t20250121_3994969.html",
+  "北京市推动软件和信息服务业高质量发展的若干政策措施": "https://www.beijing.gov.cn/gate/big5/www.beijing.gov.cn/zhengce/gfxwj/202208/t20220803_2785023.html",
+  "支持创新药合同研发生产机构提质增效的若干措施": "https://kw.beijing.gov.cn/zwgk/zcwj/202602/t20260214_4516944.html",
+  "进一步提升本市中试服务能力促进科技创新和产业创新融合发展若干措施": "https://www.ncsti.gov.cn/zcfg/zcwj/202601/t20260105_234299.html",
+  "北京高精尖产业设计中心认定管理办法": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202406/t20240621_3723803.html",
+  "实施首都标准化战略补助资金管理办法": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202406/t20240614_3713207.html",
+  "北京市科技型企业孵化器管理办法": "https://kw.beijing.gov.cn/zwgk/zcwj/202512/t20251230_4378960.html",
+  "北京市技术转移机构及技术经理人登记办法": "https://kw.beijing.gov.cn/zwgk/zcwj/202603/t20260325_4565442.html",
+  "北京市概念验证平台建设工作指引": "https://www.ncsti.gov.cn/zcfg/zcwj/202604/t20260414_243826.html",
+  "北京市医疗器械快速审评审批办法": "http://yjj.beijing.gov.cn/yjj/zwgk20/zcwj91/743723390/index.html",
+  "北京市知识产权试点优势单位认定与管理办法": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202410/t20241008_3912325.html",
+  "北京市高价值专利扶持资金实施办法": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202611/t20261103_4930459.html",
+  "中关村国家自主创新示范区提升企业创新能力支持资金管理办法": "https://www.beijing.gov.cn/zhengce/gfxwj/sj/202411/t20241129_3952605.html",
+  "2026年工业和信息化领域创新任务揭榜挂帅工作": "https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_286751ceaf944364b5c282cacd71cb09.html",
+  "关于开展2026年工业和信息化领域创新任务揭榜挂帅工作的通知": "https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_286751ceaf944364b5c282cacd71cb09.html",
+  "关于开展2026年度人形机器人与具身智能实景实训专项行动的通知": "https://www.miit.gov.cn/jgsj/kjs/wjfb/art/2026/art_cd666691abf8471fb8553d463aa416e3.html",
+  "关于开展高端医疗装备推广应用项目申报工作的通知": "https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_a71dece5351c40268b0ae98b42f2c0b4.html"
+};
+const NAME_SRC_URLS = {
+  "北京市专精特新中小企业认定": "https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html",
+  "国家专精特新“小巨人”企业": "https://wap.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2026/art_5546b1a622ea4d73bd2ca395b73bd4eb.html",
+  "高新技术企业认定": "https://most.gov.cn/tztg/201602/t20160204_123994.html",
+  "专用设备数字化智能化改造企业所得税抵免": "https://fgk.chinatax.gov.cn/zcfgk/c102416/c5232952/content.html",
+  "先进制造业企业增值税加计抵减": "https://shanghai.chinatax.gov.cn/zcfw/zcfgk/zzs/202309/t468611.html",
+  "北京市企业技术中心": "https://jxj.beijing.gov.cn/jxdt/tzgg/202308/t20230802_3212836.html",
+  "中国专利奖": "https://www.cnipa.gov.cn/art/2025/10/29/art_394_202263.html",
+  "北京市首台（套）重大技术装备产品": "https://fgw.beijing.gov.cn/fgwzwgk/2024zcwj/bwqtwj/202601/t20260116_4437384.htm",
+  "北京市新技术新产品（服务）认定": "https://www.beijing.gov.cn/gate/big5/www.beijing.gov.cn/zhengce/zhengcefagui/202409/t20240924_3905312.html",
+  "北京市知识产权试点单位/专利产品备案": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202410/t20241008_3912325.html",
+  "北京市知识产权试点单位/优势单位": "https://www.beijing.gov.cn/zhengce/zhengcefagui/202410/t20241008_3912325.html"
+};
+function normDocTitle(s) { return String(s == null ? "" : s).replace(/\s+/g, ""); }
+const DOC_SRC_KEYS = Object.keys(DOC_SRC_URLS).map((k) => [normDocTitle(k), DOC_SRC_URLS[k]]);
+function coreDocTitle(t) {
+  let s = t;
+  const i = s.indexOf("印发");
+  if (i > 0 && i <= 24) s = s.slice(i + 2);
+  return s.replace(/的通知$/, "").replace(/的公告$/, "");
+}
+function policySrcUrl(policy) {
+  if (Object.prototype.hasOwnProperty.call(NAME_SRC_URLS, policy.name)) return NAME_SRC_URLS[policy.name];
+  const titles = String(policy.cond || "").match(/《[^》]+》/g) || [];
+  const cited = [];
+  for (const raw of titles) {
+    const t = normDocTitle(raw.slice(1, -1));
+    if (t) cited.push(t);
+  }
+  for (const t of cited) {
+    for (const pair of DOC_SRC_KEYS) { if (t === pair[0]) return pair[1]; }
+  }
+  for (const t of cited) {
+    const c = coreDocTitle(t);
+    if (c === t) continue;
+    for (const pair of DOC_SRC_KEYS) { if (c === pair[0]) return pair[1]; }
+  }
+  for (const t of cited) {
+    for (const pair of DOC_SRC_KEYS) {
+      if (Math.min(t.length, pair[0].length) >= 12 && (t.indexOf(pair[0]) >= 0 || pair[0].indexOf(t) >= 0)) return pair[1];
+    }
+  }
+  return null;
+}
+/* 申报通知链接：原文页在发文机关官网找不到时，挂官方发布的申报通知页（逐个核实过的官方地址），按政策 key 索引 */
+const NOTICE_URLS = {
+  "::专利产品备案/专利密集型产品认定": "https://www.cnipa.gov.cn/art/2023/7/21/art_75_186487.html",
+  "::专精特新重点“小巨人”企业": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202602/t20260213_4513032.html",
+  "::中小企业数字化转型/专精特新数字化赋能补助": "https://jxj.beijing.gov.cn/jxdt/tzgg/202306/t20230607_3126173.html",
+  "::制造业中试平台": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202511/t20251121_4290918.html",
+  "::制造业单项冠军企业": "https://www.miit.gov.cn/jgsj/zfs/gzdt/art/2023/art_69151b1c1165480c979d29c4a997a776.html",
+  "::北京市国际科技创新中心知识产权能力提升计划": "https://zscqj.beijing.gov.cn/zscqj/zwgk/zcwj92/743905718/index.html",
+  "::北京市科学技术奖": "https://kw.beijing.gov.cn/zwgk/zcwj/202505/t20250512_4087173.html",
+  "::国家发展改革委企业技术中心": "https://www.ndrc.gov.cn/xxgk/zcfb/tz/202304/t20230406_1353309.html",
+  "::国家级工业设计中心": "https://www.miit.gov.cn/zwgk/zcwj/wjfb/tz/art/2023/art_ee7c51f4e06649358144d8a4f62efc4b.html",
+  "::工业领域设备更新贷款贴息及技改再贷款": "https://jrs.mof.gov.cn/zhengcefabu/phjr/202601/t20260119_3982162.htm",
+  "::技术先进型服务企业认定": "https://kw.beijing.gov.cn/zwgk/zcwj/202601/t20260105_4401262.html",
+  "::智能工厂梯度培育": "http://www.beijing.gov.cn/zhengce/zhengcefagui/202606/t20260604_4686022.html",
+  "::校（院）企合作平台科研项目": "https://www.ncsti.gov.cn/kjdt/lqjs/sjwj/202606/t20260610_249381.html",
+  "::检验检测促进产业优化升级试点": "https://www.samr.gov.cn/zw/zfxxgk/fdzdgknr/rkjcs/art/2026/art_ff538767267249978dbf4a0955616836.html",
+  "::知识产权服务机构提升国际服务质量支持项目": "https://zscqj.beijing.gov.cn/zscqj/zwgk/zcwj92/744041075/index.html",
+  "::超长期特别国债": "https://www.beijing.gov.cn/zhengce/zhengcefagui/qtwj/202512/t20251231_4381503.html",
+  "::重点应用场景项目": "https://kw.beijing.gov.cn/zwgk/zcwj/202610/t20261028_4921409.html",
+  "::首台（套）重大技术装备保险费补贴": "https://kw.beijing.gov.cn/zwgk/zwgksbrl/202508/t20250812_4171318.html",
+  "::高精尖产业筑基工程揭榜": "https://jxj.beijing.gov.cn/zwgk/2024zcwj/202603/t20260320_4562945.html",
+  "::北京市高精尖老旧厂房改造投资项目": "https://jxj.beijing.gov.cn/jxdt/tzgg/202401/t20240119_3541301.html",
+  "通州区::《关于支持北京城市副中心数字经济高质量发展的实施细则》": "https://www.ncsti.gov.cn/kjdt/tzgg/202609/t20260903_255162.html",
+  "通州区::数字经济备案类支持": "https://www.ncsti.gov.cn/kjdt/tzgg/202609/t20260903_255162.html",
+  "通州区::新型数字基础设施支持": "https://www.ncsti.gov.cn/kjdt/tzgg/202609/t20260903_255162.html",
+  "怀柔区::科学仪器关键技术研发攻关": "https://www.ncsti.gov.cn/kjdt/tzgg/202610/t20261029_260016.html",
+  "怀柔区::产业技术研究院支持（科学仪器）": "https://www.ncsti.gov.cn/kjdt/tzgg/202610/t20261029_260016.html",
+  "怀柔区::《关于精准支持怀柔科学城科学仪器和传感器产业创新发展的若干措施》第九条、第十一条、第十四条": "https://www.ncsti.gov.cn/kjdt/tzgg/202610/t20261029_260016.html",
+  "经开区::绿色低碳支持（2.0版）": "https://kfqgw.beijing.gov.cn/zwgkkfq/2024zcwj/202603/t20260327_4568095.html"
+};
+function policyNoticeUrl(policy) {
+  if (Object.prototype.hasOwnProperty.call(NOTICE_URLS, policy.key)) return NOTICE_URLS[policy.key];
+  return null;
+}
+function srcNameHtml(policy) {
+  const u = policySrcUrl(policy);
+  if (u) return '<a class="mrow-name src-name" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer" title="在发布机构官网查看政策原文">' + esc(policy.name) + ' <span class="src-arrow" aria-hidden="true">↗</span></a>';
+  const n = policyNoticeUrl(policy);
+  if (n) return '<a class="mrow-name src-name" href="' + esc(n) + '" target="_blank" rel="noopener noreferrer" title="查看官方申报通知">' + esc(policy.name) + ' <span class="src-arrow" aria-hidden="true">↗</span></a>';
+  return '<span class="mrow-name">' + esc(policy.name) + "</span>";
+}
+
+function policyBookUrl(policy) {
+  return policySrcUrl(policy) || policyNoticeUrl(policy);
+}
+function srcDetailLinkHtml(policy) {
+  const u = policySrcUrl(policy);
+  if (u) return '<p style="margin:0"><a class="src-btn" href="' + esc(u) + '" target="_blank" rel="noopener noreferrer">在官方网站查看原文 <span class="src-arrow" aria-hidden="true">\u2197</span></a></p>';
+  const n = policyNoticeUrl(policy);
+  if (n) return '<p style="margin:0"><a class="src-btn" href="' + esc(n) + '" target="_blank" rel="noopener noreferrer">查看官方申报通知 <span class="src-arrow" aria-hidden="true">\u2197</span></a></p>';
+  return "";
+}
+/* 免申即享判定：条文写明「免申即享」的政策不用申报、自动享受，不进规划书
+   （与 2026-11-30 从政策库删免申即享同一口径；现行 269 条里这类已删净，
+   此判定作生成规划书时的排除守卫，结果列表里照常显示）。 */
+function isMianShenJiXiang(policy) {
+  return (policy.name + " " + (policy.cond || "") + " " + (policy.ben || "")).indexOf("免申即享") > -1;
+}
 const DATE_FMT = new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Shanghai" });
 function shanghaiToday() {
   return DATE_FMT.format(new Date());
@@ -108,6 +261,7 @@ const EMPTY_PROFILE = {
   industryMajor: "", focus: [], qualifications: [], revenue: null,
   rdExpense: null, employees: null, rdStaff: null, inventionPatents: null,
   totalPatents: null, softwareCopyrights: null, honors: "", mainProduct: "",
+  standardParticipation: "",
 };
 const LS_PROFILE = "damai.profile.v1";
 const LS_ADJ = "damai.adjustments.v1";
@@ -652,6 +806,7 @@ function renderMatch(root) {
     g.appendChild(fieldWrap("软件著作权（件）", numInput(profile.softwareCopyrights, "软件著作权（件）", (v) => setProfile({ softwareCopyrights: v }))));
     g.appendChild(fieldWrap("已获荣誉", textInput(profile.honors, "已获荣誉", (v) => setProfile({ honors: v }))));
     g.appendChild(fieldWrap("主营产品", textInput(profile.mainProduct, "主营产品", (v) => setProfile({ mainProduct: v }))));
+    g.appendChild(fieldWrap("标准参与情况", textInput(profile.standardParticipation, "标准参与情况", (v) => setProfile({ standardParticipation: v }), "如：主导制定国家标准1项、参与行业标准2项")));
     wrap.appendChild(g);
     body.appendChild(wrap);
   }
@@ -683,7 +838,7 @@ function renderMatch(root) {
     const renderRow = (r) => {
       const timing = LIB.suggestTiming(r.policy, r.result, S.profile);
       const row = el('<div class="mrow" draggable="true"></div>');
-      let rh = '<div class="mrow-head"><span class="mrow-name">' + esc(r.policy.name) + '</span>' +
+      let rh = '<div class="mrow-head">' + srcNameHtml(r.policy) +
         '<span class="small dim">' + esc(rowStatusText(r)) + "</span>" +
         '<span class="small dim">' + esc(r.policy.dept) + " · " + esc(r.policy.type) + " · 预计申报 " + esc(r.policy.time) + "</span>" +
         '<span class="mrow-actions"><button type="button" class="btn-small" data-act="up">上移</button>' +
@@ -698,7 +853,7 @@ function renderMatch(root) {
         "<p style='margin:0'>主管部门：" + esc(r.policy.auth) + "（" + esc(r.policy.dept) + "）</p>" +
         "<p style='margin:0'>项目类型：" + esc(r.policy.type) + " · " + esc(r.policy.cat) + "</p>" +
         "<p style='margin:0'>基本条件：" + esc(r.policy.cond) + "</p>" +
-        "<p style='margin:0'>项目利好：" + esc(r.policy.ben) + "</p></div></details>";
+        "<p style='margin:0'>项目利好：" + esc(r.policy.ben) + "</p>" + srcDetailLinkHtml(r.policy) + "</div></details>";
       row.innerHTML = rh;
       row.querySelector('[data-act="up"]').addEventListener("click", () => move(r.policy.key, -1));
       row.querySelector('[data-act="down"]').addEventListener("click", () => move(r.policy.key, 1));
@@ -717,17 +872,23 @@ function renderMatch(root) {
   }
 
   if (step === 4) {
+    const bookRows = included.filter((r) => !isMianShenJiXiang(r.policy));
+    const mianCount = included.length - bookRows.length;
     const wrap = el('<div></div>');
-    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的 ' + included.length + " 条生成 Word 规划书，包含企业信息快照、申报节奏总表、逐条展开、缺口清单与补数建议、已持有资质五部分。</p>"));
+    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的 ' + bookRows.length + " 条生成 Word 规划书" + (mianCount ? "（另有 " + mianCount + " 条免申即享政策不用申报，不进规划书）" : "") + "，包含企业信息快照、申报节奏总表、逐条展开、缺口清单与补数建议、已持有资质五部分。政策名称可点击查看官方原文。</p>"));
     const btns = el('<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px"></div>');
     const gen = el('<button type="button" class="btn-primary">生成并下载规划书（Word）</button>');
-    gen.disabled = !included.length;
-    gen.addEventListener("click", () => { LIB.generatePlanDoc(S.profile, included.map((r) => r.result)); });
+    gen.disabled = !bookRows.length;
+    gen.addEventListener("click", () => {
+      const srcUrls = {};
+      bookRows.forEach((r) => { const u = policyBookUrl(r.policy); if (u) srcUrls[r.policy.key] = u; });
+      LIB.generatePlanDoc(S.profile, bookRows.map((r) => r.result), { __srcUrls: srcUrls });
+    });
     btns.appendChild(gen);
     const cp = el('<button type="button" class="btn-plain">' + (matchState.copied ? "已复制" : "复制申报节奏总表") + "</button>");
-    cp.disabled = !included.length;
+    cp.disabled = !bookRows.length;
     cp.addEventListener("click", () => {
-      const text = included.map((r, i) => {
+      const text = bookRows.map((r, i) => {
         const timing = LIB.suggestTiming(r.policy, r.result, S.profile);
         return (i + 1) + ". " + r.policy.name + "｜" + r.policy.dept + "｜预计申报 " + r.policy.time + (timing ? "｜" + timing.text : "");
       }).join("\n");
@@ -742,9 +903,9 @@ function renderMatch(root) {
     wrap.appendChild(btns);
     wrap.appendChild(el('<h3 class="section-h" style="margin-top:24px">申报节奏总表</h3>'));
     const list = el('<div style="margin-top:8px"></div>');
-    list.innerHTML = included.map((r, i) => {
+    list.innerHTML = bookRows.map((r, i) => {
       const timing = LIB.suggestTiming(r.policy, r.result, S.profile);
-      return '<div class="rhythm-row"><span class="dim" style="font-variant-numeric:tabular-nums">' + (i + 1) + "</span><span>" + esc(r.policy.name) + '</span><span class="dim">' + esc(r.policy.dept) + '</span><span class="dim">预计申报 ' + esc(r.policy.time) + "</span>" + (timing ? '<span class="dim">' + esc(timing.text) + "</span>" : "") + "</div>";
+      return '<div class="rhythm-row"><span class="dim" style="font-variant-numeric:tabular-nums">' + (i + 1) + "</span>" + srcNameHtml(r.policy) + '<span class="dim">' + esc(r.policy.dept) + '</span><span class="dim">预计申报 ' + esc(r.policy.time) + "</span>" + (timing ? '<span class="dim">' + esc(timing.text) + "</span>" : "") + "</div>";
     }).join("");
     wrap.appendChild(list);
     body.appendChild(wrap);
