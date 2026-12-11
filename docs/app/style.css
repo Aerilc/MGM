@@ -283,3 +283,38 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .section-h { margin: 32px 0 0; font-size: 16px; font-weight: 600; color: var(--text); }
 .rhythm-row { display: flex; flex-wrap: wrap; gap: 0 12px; border-bottom: 1px solid var(--border); padding: 8px 0; font-size: 14px; }
 .loading { padding: 40px 0; font-size: 14px; color: var(--dim); }
+
+/* ---------- 资质自评（按资质） ---------- */
+.qual-layout { display: grid; gap: 24px; margin-top: 20px; align-items: start; }
+@media (min-width: 1100px) {
+  .qual-layout { grid-template-columns: minmax(0, 1fr) 380px; }
+  .qual-result { position: sticky; top: 24px; }
+}
+.qual-result {
+  border: 1px solid var(--border); border-radius: 24px; background: var(--surface);
+  padding: 20px; font-size: 14px; line-height: 1.8; color: var(--text);
+  box-shadow: 0 12px 40px rgba(44,62,45,0.06);
+}
+.qual-conclusion { font-family: var(--font-serif); font-size: 20px; font-weight: 600; margin: 0; }
+.qual-conclusion.pass { color: var(--accent); }
+.qual-conclusion.fail { color: #a33b2a; }
+.qual-conclusion.unknown { color: var(--dim); }
+@media (prefers-color-scheme: dark) { .qual-conclusion.fail { color: #e8a08d; } }
+.cond-list { margin: 12px 0 0; padding: 0; list-style: none; }
+.cond-list li { padding: 8px 0; border-bottom: 1px solid var(--border); }
+.cond-list li:last-child { border-bottom: none; }
+.cond-tag {
+  display: inline-block; border-radius: 999px; padding: 0 10px; font-size: 12px;
+  background: var(--sand); color: var(--dim); vertical-align: 1px;
+}
+.cond-tag.pass { color: var(--accent); font-weight: 500; }
+.cond-tag.fail { background: rgba(163,59,42,0.12); color: #a33b2a; font-weight: 500; }
+@media (prefers-color-scheme: dark) { .cond-tag.fail { color: #e8a08d; } }
+.fill-badge {
+  font-size: 11px; color: var(--dim); border: 1px solid var(--border);
+  border-radius: 999px; padding: 0 8px; margin-left: 8px; vertical-align: 2px;
+}
+.fill-badge.on { color: var(--accent); border-color: var(--leaf); }
+.checks { display: flex; flex-direction: column; gap: 8px; }
+.checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; line-height: 1.6; }
+.checks input { margin-top: 4px; accent-color: var(--accent); }
