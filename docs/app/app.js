@@ -523,68 +523,237 @@ function renderMonitor(root) {
 }
 
 /* ================= 政策库 ================= */
-const libState = { q: "", zone: "", family: "", time: "", sort: "urgency", limit: 100 };
+/* 左右两栏：左筛选（申报状态/政策层级/所在地区/主管部门，维内单选、维间叠加），
+   右搜索＋已选标签＋排序＋卡片列表。七类归类口径不变（classify），
+   同一维度内分「申报状态/文件类别」两组呈现——七类是互斥归类结果，
+   拆成两个独立维度做叠加会选出空集，故不拆。
+   层级/地区/主管部门判定：兑现专区条目用 rg/gv，其余条目用发布机构 o 映射；
+   判定不了的层级归「其他」，条目不丢。选项旁不带条数、列表不显示结果条数（藏家底规则）。 */
+const LIB_CITY_ORGS = ["北京市科学技术委员会", "北京市经济和信息化局", "北京市发展和改革委员会"];
+const LIB_DEPT_OF_ORG = {
+  "北京市科学技术委员会": "市科委、中关村管委会",
+  "北京市经济和信息化局": "市经济和信息化局",
+  "北京市发展和改革委员会": "市发展和改革委员会",
+  "工业和信息化部": "工业和信息化部",
+  "优质中小企业梯度培育平台": "工业和信息化部",
+  "通州区人民政府": "通州区人民政府",
+  "北京经济技术开发区管委会": "北京经济技术开发区管委会",
+};
+const LIB_REGION_ORDER = ["北京市", "东城区", "西城区", "朝阳区", "丰台区", "石景山区", "海淀区",
+  "门头沟区", "房山区", "通州区", "顺义区", "昌平区", "大兴区", "怀柔区", "平谷区", "密云区",
+  "延庆区", "北京经济技术开发区"];
+function libLevelOf(a) {
+  if (a.o === "工业和信息化部" || a.o === "优质中小企业梯度培育平台") return "国家级";
+  if (a.rg === "北京市" || LIB_CITY_ORGS.indexOf(a.o) > -1) return "市级";
+  if (a.rg) return "区级";
+  if (a.o && a.o.indexOf("北京市") === 0) return "市级";
+  if (a.o && (a.o.indexOf("区人民政府") > -1 || a.o.indexOf("管委会") > -1)) return "区级";
+  if (a.o && (a.o.indexOf("部") > -1 || a.o.indexOf("国家") > -1)) return "国家级";
+  return "其他";
+}
+function libRegionOf(a) {
+  if (a.rg) return a.rg;
+  if (a.o === "通州区人民政府") return "通州区";
+  if (a.o === "北京经济技术开发区管委会") return "北京经济技术开发区";
+  if (LIB_CITY_ORGS.indexOf(a.o) > -1) return "北京市";
+  const m = a.o && a.o.match(/^(.+?区)人民政府/);
+  if (m && LIB_REGION_ORDER.indexOf(m[1]) > -1) return m[1];
+  return "";
+}
+function libDeptOf(a) {
+  if (a.gv) return a.gv;
+  return LIB_DEPT_OF_ORG[a.o] || "";
+}
+function libCardHTML(a, today) {
+  const left = a.de ? daysLeft(a.de, today) : null;
+  let status = "", statusCls = "";
+  if (a.st === "申报中") {
+    if (left != null && left < 0) { status = "已截止"; statusCls = " ended"; }
+    else if (left === 0) { status = "申报中 · 今天截止"; statusCls = " live"; }
+    else if (left != null) { status = "申报中 · 剩 " + left + " 天"; statusCls = " live"; }
+    else { status = "申报中"; statusCls = " live"; }
+  } else if (isEndedStatus(a.st) || (left != null && left < 0)) { status = "已截止"; statusCls = " ended"; }
+  else if (a.st) status = a.st;
+  let meta = "";
+  if (status) meta += '<span class="lib-status' + statusCls + '">' + esc(status) + "</span>";
+  if (a.mm != null && a.mm > 0) meta += '<span class="lib-money">最高 ' + a.mm + " 万元</span>";
+  if (a.de) meta += "<span>截止 " + esc(a.de) + "</span>";
+  const rg = libRegionOf(a);
+  if (rg) meta += "<span>" + esc(rg) + "</span>";
+  const gv = libDeptOf(a);
+  if (gv) meta += "<span>" + esc(gv) + "</span>";
+  if (a.d) meta += "<span>发布 " + esc(a.d) + "</span>";
+  return '<article class="lib-card"><a class="lib-card-title" href="' + esc(a.u) +
+    '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
+    (meta ? '<div class="lib-card-meta">' + meta + "</div>" : "") + "</article>";
+}
+const libState = { q: "", zone: "", level: "", region: "", dept: "", sort: "urgency", limit: 100 };
+const LIB_HOT_WORDS = ["专精特新", "高新技术企业", "贷款贴息", "首台套", "研发费用", "人才"];
 function renderLibrary(root) {
   const today = shanghaiToday();
   const arts = S.data.articles;
-  const zoneCache = new Map();
-  const zoneOf = (a) => { let z = zoneCache.get(a); if (z === undefined) { z = classify(a, today); zoneCache.set(a, z); } return z; };
+  const cached = (fn) => {
+    const cache = new Map();
+    return (a) => { let v = cache.get(a); if (v === undefined) { v = fn(a); cache.set(a, v); } return v; };
+  };
+  const zoneOf = cached((a) => classify(a, today));
+  const levelOf = cached(libLevelOf);
+  const regionOf = cached(libRegionOf);
+  const deptOf = cached(libDeptOf);
+
+  const regionSet = new Set(), deptCount = new Map();
+  let hasOther = false;
+  arts.forEach((a) => {
+    const r = regionOf(a); if (r) regionSet.add(r);
+    const d = deptOf(a); if (d) deptCount.set(d, (deptCount.get(d) || 0) + 1);
+    if (levelOf(a) === "其他") hasOther = true;
+  });
+  const regionOptions = LIB_REGION_ORDER.filter((r) => regionSet.has(r))
+    .concat([...regionSet].filter((r) => LIB_REGION_ORDER.indexOf(r) < 0).sort());
+  const deptOptions = [...deptCount.keys()]
+    .sort((x, y) => deptCount.get(y) - deptCount.get(x) || (x < y ? -1 : 1));
+
   root.innerHTML = pageTitle("政策库") +
+    '<div class="lib-layout"><aside class="lib-rail" id="lib-rail" aria-label="筛选"></aside>' +
+    '<section class="lib-main">' +
     '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、区域、主管部门（Ctrl+K）">' +
-    '<div class="filter-panel" id="lib-filters"></div>' +
-    '<p class="dim" id="lib-count" style="margin:12px 0 0"></p>' +
-    '<div id="lib-list"></div><div id="lib-more" style="margin-top:16px"></div>';
+    '<div class="lib-hot"><span>热门搜索</span>' +
+    LIB_HOT_WORDS.map((w) => '<button type="button" class="btn-small" data-hot="' + esc(w) + '">' + esc(w) + "</button>").join("") +
+    "</div>" +
+    '<div class="lib-toolbar"><div id="lib-tags"></div>' +
+    '<label class="lib-sort">排序<select id="lib-sort" class="input" aria-label="排序方式">' +
+    '<option value="urgency">紧急度</option><option value="deadline">截止时间最近</option>' +
+    '<option value="money">金额从高到低</option><option value="date">发布日期最新</option>' +
+    "</select></label></div>" +
+    '<div id="lib-list"></div><div id="lib-more" style="margin-top:16px"></div>' +
+    "</section></div>";
+
   const qIn = root.querySelector("#lib-q");
   qIn.value = libState.q;
-  qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 100; paintResults(); });
+  qIn.addEventListener("input", () => { libState.q = qIn.value; libState.limit = 100; paintTags(); paintResults(); });
+  root.querySelectorAll("[data-hot]").forEach((b) => b.addEventListener("click", () => {
+    libState.q = b.getAttribute("data-hot"); qIn.value = libState.q; libState.limit = 100;
+    paintTags(); paintResults();
+  }));
+  const sortSel = root.querySelector("#lib-sort");
+  sortSel.value = libState.sort;
+  sortSel.addEventListener("change", () => { libState.sort = sortSel.value; libState.limit = 100; paintResults(); });
 
-  const F = root.querySelector("#lib-filters");
-  const mk = (label, key, options, cancellable) => {
-    const o = {
-      label, value: libState[key], options, cancellable,
-      onChange: (v) => { libState[key] = v; o.value = v; libState.limit = 100; s.refresh(); paintResults(); paintClear(); },
-    };
-    const s = buildSingleSelect(o);
-    F.appendChild(s); return s;
-  };
-  mk("分区", "zone", [{ value: "", label: "全部" }, ...ZONES.map((z) => ({ value: z.k, label: z.name }))]);
-  mk("类别", "family", [{ value: "", label: "全部" }, ...FAMILIES.map((f) => ({ value: f, label: familyLabel(f) }))]);
-  mk("时间", "time", [
-    { value: "", label: "全部时间" },
-    { value: "7", label: "近 7 天" },
-    { value: "30", label: "近 30 天" },
-    { value: "old", label: "更早" },
-  ]);
-  mk("排序", "sort", [
-    { value: "urgency", label: "紧急度" },
-    { value: "date", label: "发布时间" },
-    { value: "money", label: "金额" },
-  ], false);
-  const clearWrap = el('<div style="display:flex;justify-content:flex-end;padding-top:8px"></div>');
-  F.appendChild(clearWrap);
-  function paintClear() {
-    const has = libState.q || libState.zone || libState.family || libState.time;
-    clearWrap.innerHTML = has ? '<button type="button" class="btn-small">清空全部筛选</button>' : "";
-    if (has) clearWrap.querySelector("button").addEventListener("click", () => {
-      Object.assign(libState, { q: "", zone: "", family: "", time: "", limit: 100 });
-      renderLibrary(root);
+  const refreshers = [];
+  function refreshAll() { refreshers.forEach((p) => p()); paintTags(); paintResults(); }
+  function filterBlock(title, groups, getValue, onPick, searchable) {
+    const block = el('<section class="lib-filter"></section>');
+    block.innerHTML = '<h3 class="lib-filter-title">' + esc(title) + "</h3>";
+    let query = "";
+    if (searchable) {
+      const s = el('<input class="input lib-filter-search" type="search" aria-label="搜索' + esc(title) +
+        '" placeholder="搜' + esc(title) + '">');
+      s.addEventListener("input", () => { query = s.value.trim(); paint(); });
+      block.appendChild(s);
+    }
+    const list = el('<div class="lib-opts' + (searchable ? " lib-opts-scroll" : "") + '"></div>');
+    block.appendChild(list);
+    function paint() {
+      const cur = getValue();
+      let h = "";
+      groups.forEach((g) => {
+        const opts = query ? g.options.filter((o) => o.label.indexOf(query) > -1) : g.options;
+        if (!opts.length) return;
+        if (g.sub) h += '<p class="lib-opt-sub">' + esc(g.sub) + "</p>";
+        opts.forEach((o) => {
+          const on = o.value === cur;
+          h += '<button type="button" class="lib-opt' + (on ? " on" : "") + '" aria-pressed="' + on +
+            '" data-v="' + esc(o.value) + '">' + esc(o.label) + "</button>";
+        });
+      });
+      list.innerHTML = h || '<p class="small dim" style="margin:4px 0">没有匹配的选项</p>';
+      list.querySelectorAll(".lib-opt").forEach((b) => b.addEventListener("click", () => {
+        const v = b.getAttribute("data-v");
+        onPick(v !== "" && v === getValue() ? "" : v);
+      }));
+    }
+    paint();
+    refreshers.push(paint);
+    return block;
+  }
+  const pick = (key) => (v) => { libState[key] = v; libState.limit = 100; refreshAll(); };
+  const rail = root.querySelector("#lib-rail");
+  rail.appendChild(filterBlock("申报状态", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(["cd", "money", "end"].map((k) => ({ value: k, label: zoneName(k) }))) },
+    { sub: "文件类别", options: ["fresh", "win", "rule", "wind"].map((k) => ({ value: k, label: zoneName(k) })) },
+  ], () => libState.zone, pick("zone"), false));
+  rail.appendChild(filterBlock("政策层级", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(["国家级", "市级", "区级"].concat(hasOther ? ["其他"] : [])
+        .map((v) => ({ value: v, label: v }))) },
+  ], () => libState.level, pick("level"), false));
+  rail.appendChild(filterBlock("所在地区", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(regionOptions.map((v) => ({ value: v, label: v }))) },
+  ], () => libState.region, pick("region"), true));
+  rail.appendChild(filterBlock("主管部门", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(deptOptions.map((v) => ({ value: v, label: v }))) },
+  ], () => libState.dept, pick("dept"), true));
+
+  function paintTags() {
+    const tags = [];
+    if (libState.q.trim()) tags.push({ key: "q", label: "关键词：" + libState.q.trim() });
+    if (libState.zone) tags.push({ key: "zone", label: zoneName(libState.zone) });
+    if (libState.level) tags.push({ key: "level", label: libState.level });
+    if (libState.region) tags.push({ key: "region", label: libState.region });
+    if (libState.dept) tags.push({ key: "dept", label: libState.dept });
+    const wrap = root.querySelector("#lib-tags");
+    wrap.innerHTML = "";
+    if (!tags.length) { wrap.style.display = "none"; return; }
+    wrap.style.display = "flex";
+    tags.forEach((t) => {
+      const c = el('<span class="chip">' + esc(t.label) + "</span>");
+      const x = el('<button type="button" aria-label="撤销 ' + esc(t.label) + '">' + XICON + "</button>");
+      x.addEventListener("click", () => {
+        libState[t.key] = ""; libState.limit = 100;
+        if (t.key === "q") qIn.value = "";
+        refreshAll();
+      });
+      c.appendChild(x); wrap.appendChild(c);
     });
+    const clear = el('<button type="button" class="btn-small">清空全部筛选</button>');
+    clear.addEventListener("click", () => {
+      Object.assign(libState, { q: "", zone: "", level: "", region: "", dept: "", limit: 100 });
+      qIn.value = "";
+      refreshAll();
+    });
+    wrap.appendChild(clear);
   }
   function filteredRows() {
     const zoneOrder = new Map(ZONES.map((z, i) => [z.k, i]));
     const rows = arts.filter((a) => {
       if (!matchesQuery(a, libState.q)) return false;
       if (libState.zone && zoneOf(a) !== libState.zone) return false;
-      if (libState.family && a.fm !== libState.family) return false;
-      if (libState.time === "7" && !(a.d && a.d >= addDays(today, -7))) return false;
-      if (libState.time === "30" && !(a.d && a.d >= addDays(today, -30))) return false;
-      if (libState.time === "old" && !(a.d && a.d < addDays(today, -30))) return false;
+      if (libState.level && levelOf(a) !== libState.level) return false;
+      if (libState.region && regionOf(a) !== libState.region) return false;
+      if (libState.dept && deptOf(a) !== libState.dept) return false;
       return true;
     });
     const byDateDesc = (x, y) => { const a = x.d || "", b = y.d || ""; return a === b ? 0 : a < b ? 1 : -1; };
+    const deadlineRank = (a) => {
+      const ended = (a.de && a.de < today) || isEndedStatus(a.st);
+      if (a.de && !ended) return 0;
+      if (!a.de && !ended) return 1;
+      return 2;
+    };
     rows.sort((x, y) => {
-      if (libState.sort === "money") return (y.mm != null ? y.mm : -1) - (x.mm != null ? x.mm : -1);
+      if (libState.sort === "money")
+        return (y.mm != null ? y.mm : -1) - (x.mm != null ? x.mm : -1) || byDateDesc(x, y);
       if (libState.sort === "date") return byDateDesc(x, y);
+      if (libState.sort === "deadline") {
+        const rx = deadlineRank(x), ry = deadlineRank(y);
+        if (rx !== ry) return rx - ry;
+        if (rx === 0 && x.de !== y.de) return x.de < y.de ? -1 : 1;
+        if (rx === 2 && x.de && y.de && x.de !== y.de) return x.de > y.de ? -1 : 1;
+        return byDateDesc(x, y);
+      }
       const zx = zoneOrder.get(zoneOf(x)), zy = zoneOrder.get(zoneOf(y));
       if (zx !== zy) return zx - zy;
       if (zoneOf(x) === "cd" && x.de && y.de) return daysLeft(x.de, today) - daysLeft(y.de, today);
@@ -594,17 +763,15 @@ function renderLibrary(root) {
   }
   function paintResults() {
     const rows = filteredRows();
-    const lc = root.querySelector("#lib-count");
-    lc.textContent = libState.zone ? zoneName(libState.zone) : "";
-    lc.style.display = libState.zone ? "" : "none";
     root.querySelector("#lib-list").innerHTML = rows.length
-      ? rows.slice(0, libState.limit).map((a) => articleRowHTML(a, today)).join("")
+      ? rows.slice(0, libState.limit).map((a) => libCardHTML(a, today)).join("")
       : '<p class="dim" style="padding:16px 0">没有符合条件的条目。</p>';
     const more = root.querySelector("#lib-more");
-    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">再显示 100 条</button>' : "";
-    if (rows.length > libState.limit) more.querySelector("button").addEventListener("click", () => { libState.limit += 100; paintResults(); });
+    more.innerHTML = rows.length > libState.limit ? '<button type="button" class="btn-plain">显示更多</button>' : "";
+    if (rows.length > libState.limit)
+      more.querySelector("button").addEventListener("click", () => { libState.limit += 100; paintResults(); });
   }
-  paintClear();
+  paintTags();
   paintResults();
 }
 
