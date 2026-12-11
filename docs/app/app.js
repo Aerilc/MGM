@@ -1016,16 +1016,17 @@ function renderSelfEval(root) {
   });
   let h = pageTitle("资质自评", "现在可以申报的政策共 " + open.length + " 条，来自政策监测的在申报项目，监测更新后这里自动增减。点开一条，按它的条件逐条自评。");
   root.innerHTML = h;
-  root.appendChild(qualModeToggle());
-  const q = el('<input class="input search-input" aria-label="搜索在申报政策" placeholder="搜索政策、区域、主管部门">');
+  const toolbar = el('<div class="se-toolbar"></div>');
+  toolbar.appendChild(qualModeToggle());
+  const q = el('<input class="input search-input se-search" aria-label="搜索在申报政策" placeholder="搜索政策、区域、主管部门">');
   q.value = evalState.q;
   q.addEventListener("input", () => {
     evalState.q = q.value;
     evalState.expanded = evalState.q.trim() ? new Set(groups.map((g) => g.key)) : new Set();
     paintGroups();
   });
-  root.appendChild(q);
-  const chips = el('<div class="level-chips" role="group" aria-label="按级别筛选"></div>');
+  toolbar.appendChild(q);
+  const chips = el('<div class="level-chips se-levels" role="group" aria-label="按级别筛选"></div>');
   const chipDefs = [["", "全部", open.length], ...levelsPresent.map((l) => [l, l, levelCounts.get(l)])];
   chipDefs.forEach(([v, label, count]) => {
     const b = el('<button type="button" aria-pressed="' + (evalState.level === v) + '" aria-label="' + esc(label) + " " + count + ' 条" class="' + (evalState.level === v ? "active" : "") + '">' + esc(label) + " " + count + "</button>");
@@ -1036,7 +1037,8 @@ function renderSelfEval(root) {
     });
     chips.appendChild(b);
   });
-  root.appendChild(chips);
+  toolbar.appendChild(chips);
+  root.appendChild(toolbar);
   const hint = el('<p class="dim" style="margin:12px 0 0"></p>');
   root.appendChild(hint);
   const listWrap = el("<div></div>");
@@ -1784,6 +1786,60 @@ function qualModeToggle() {
   return wrap;
 }
 
+/* 表单分组（仅呈现顺序，不影响字段与判定） */
+const QUAL_SECTIONS = {
+  gaoxin: [
+    ["基本情况", ["regYears", "field"]],
+    ["知识产权", ["ip1", "ip2", "ipAdvance", "ipSupport", "ipObtain", "stdParticipate"]],
+    ["人员、收入与研发", ["staffTotal", "techStaff", "sales", "rd3y", "rdDomesticPct", "hiIncome"]],
+    ["创新能力与成长性", ["transformCount", "orgMgmt", "netAssetGrowth", "salesGrowth"]],
+    ["合规确认", ["accident"]],
+  ],
+  zhuanjing: [
+    ["称号与细分市场", ["titleTech", "titleInnov", "nicheYears"]],
+    ["营收与财务", ["revenue", "equityFinancing", "mainRatio", "debtRatio", "revenuePrev"]],
+    ["研发投入", ["rd", "rdPrev"]],
+    ["知识产权与市场", ["ip1", "ipApplied", "ipExempt", "marketShare"]],
+    ["评价指标补充", ["mainGrowth", "fieldType", "digitalLevel", "qualityMgmt", "netMargin",
+      "staffTotal", "rdStaff", "rdOrgLevel", "ipLevel", "featureListing", "featureTransform", "featureContest"]],
+  ],
+  kexiao: [
+    ["规模情况", ["staffTotal", "sales", "assets"]],
+    ["科技人员与研发", ["techStaff", "rd", "cost"]],
+    ["知识产权", ["ip1", "ip2"]],
+    ["合规与直通车", ["forbidden", "accident", "fastTrack"]],
+  ],
+};
+/* 短选项下拉改分段选择（选项值不变，再点一次已选可清空回未填） */
+function segInput(f, value, onChange) {
+  const opts = f.options.filter((o) => o.value !== "");
+  if (opts.length < 2 || opts.length > 6 || opts.some((o) => o.label.length > 7)) return null;
+  const box = el('<div class="seg" role="group" aria-label="' + esc(f.label) + '"></div>');
+  opts.forEach((o) => {
+    const b = el('<button type="button" aria-pressed="' + (value === o.value) + '" class="' +
+      (value === o.value ? "active" : "") + '">' + esc(o.label) + "</button>");
+    b.addEventListener("click", () => {
+      const next = value === o.value ? "" : o.value;
+      value = next;
+      box.querySelectorAll("button").forEach((x, i) => {
+        const on = opts[i].value === next;
+        x.classList.toggle("active", on);
+        x.setAttribute("aria-pressed", String(on));
+      });
+      onChange(next);
+    });
+    box.appendChild(b);
+  });
+  return box;
+}
+/* 数字字段宽度档位（按单位） */
+function numWidth(label) {
+  if (label.indexOf("（年）") > -1) return 150;
+  if (label.indexOf("（%）") > -1 || label.indexOf("（件）") > -1 || label.indexOf("（项") > -1) return 176;
+  if (label.indexOf("（人）") > -1) return 196;
+  return 236;
+}
+
 function renderQualEval(root) {
   const def = QUAL_DEFS[qualState.tab];
   const values = qualState.values[qualState.tab];
@@ -1796,7 +1852,7 @@ function renderQualEval(root) {
   });
   root.innerHTML = pageTitle("资质自评", "按资质逐项自评：选一个资质，填它要求的条件，右边实时出结论。留空不计分，待确认不算达标。");
   root.appendChild(qualModeToggle());
-  const tabs = el('<div class="stepnav" style="margin-top:20px" role="group" aria-label="选择资质"></div>');
+  const tabs = el('<div class="stepnav qual-tabs" role="group" aria-label="选择资质"></div>');
   QUAL_TABS.forEach((t) => {
     const b = el('<button type="button" aria-pressed="' + (qualState.tab === t.key) + '" class="' +
       (qualState.tab === t.key ? "active" : "") + '">' + esc(t.label) + "</button>");
@@ -1804,12 +1860,12 @@ function renderQualEval(root) {
     tabs.appendChild(b);
   });
   root.appendChild(tabs);
-  const meta = el('<p class="dim" style="margin:0"></p>');
+  const meta = el('<p class="dim qual-meta"></p>');
   meta.textContent = "依据：" + def.basis + "。共 " + def.fields.length + " 个填写项，至少填 " + def.minFilled +
     " 项出结论。已在智能匹配填过的信息会自动带过来，可改。" + (def.note ? def.note : "");
   root.appendChild(meta);
   const layout = el('<div class="qual-layout"></div>');
-  const formBox = el("<div></div>");
+  const formBox = el('<div class="qual-form"></div>');
   const resultBox = el('<div class="qual-result" aria-live="polite"></div>');
   layout.appendChild(formBox);
   layout.appendChild(resultBox);
@@ -1861,17 +1917,27 @@ function renderQualEval(root) {
     badge.classList.toggle("on", filledNow);
     paintResult();
   }
+  const byKey = {};
+  def.fields.forEach((f) => { byKey[f.key] = f; });
+  const displayFields = [];
+  (QUAL_SECTIONS[qualState.tab] || []).forEach(([section, keys]) => {
+    keys.forEach((k) => { if (byKey[k]) displayFields.push({ f: byKey[k], section: section }); });
+  });
+  def.fields.forEach((f) => {
+    if (!displayFields.some((d) => d.f === f)) displayFields.push({ f: f, section: f.section || "" });
+  });
   let currentSection = null;
   let grid = null;
-  def.fields.forEach((f) => {
-    const section = f.section || "";
+  displayFields.forEach(({ f, section }) => {
     if (section !== currentSection) {
       currentSection = section;
       if (section) formBox.appendChild(el('<h2 class="section-h">' + esc(section) + "</h2>"));
-      grid = el('<div class="grid2" style="margin-top:16px"></div>');
+      grid = el('<div class="qual-grid"></div>');
       formBox.appendChild(grid);
     }
-    const wrap = el('<div class="field"></div>');
+    const wide = f.type === "checks" || f.label.length > 28 ||
+      (f.options || []).some((o) => o.label.length > 20);
+    const wrap = el('<div class="field qual-field' + (wide ? " qual-wide" : "") + '"></div>');
     const labelRow = el('<span class="flabel"></span>');
     labelRow.appendChild(document.createTextNode(f.label));
     const badge = el('<span class="fill-badge' + (qFilled(values[f.key]) ? " on" : "") + '">' +
@@ -1879,9 +1945,17 @@ function renderQualEval(root) {
     labelRow.appendChild(badge);
     wrap.appendChild(labelRow);
     if (f.type === "num") {
-      wrap.appendChild(numInput(values[f.key], f.label, (v) => onFieldChange(f, v, badge)));
+      const input = numInput(values[f.key], f.label, (v) => onFieldChange(f, v, badge));
+      input.style.width = numWidth(f.label) + "px";
+      wrap.appendChild(input);
     } else if (f.type === "select") {
-      wrap.appendChild(selectInput(values[f.key] || "", f.label, f.options, (v) => onFieldChange(f, v, badge)));
+      const seg = segInput(f, values[f.key] || "", (v) => onFieldChange(f, v, badge));
+      if (seg) wrap.appendChild(seg);
+      else {
+        const sel = selectInput(values[f.key] || "", f.label, f.options, (v) => onFieldChange(f, v, badge));
+        sel.style.width = wide ? "min(100%, 560px)" : "min(100%, 330px)";
+        wrap.appendChild(sel);
+      }
     } else if (f.type === "checks") {
       const box = el('<div class="checks"></div>');
       const current = Array.isArray(values[f.key]) ? values[f.key].slice() : null;
@@ -1899,7 +1973,6 @@ function renderQualEval(root) {
         box.appendChild(lab);
       });
       wrap.appendChild(box);
-      wrap.style.gridColumn = "1/-1";
     }
     if (f.hint) wrap.appendChild(el('<span class="hint">' + esc(f.hint) + "</span>"));
     grid.appendChild(wrap);
