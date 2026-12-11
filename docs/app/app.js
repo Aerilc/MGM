@@ -954,16 +954,10 @@ function renderMatch(root) {
     '<button type="button" data-step="' + i + '"' + (step === i ? ' class="active" aria-current="step"' : "") + ">" + (i + 1) + ". " + label + "</button>").join("") + "</nav>";
   h += '<div id="match-body"></div>';
   h += '<div style="margin-top:32px;display:flex;gap:8px" id="match-nav"></div>';
-  h += '<div class="statusbar"><div class="statusbar-inner" id="match-status"></div></div><div style="height:48px"></div>';
   root.innerHTML = h;
   root.querySelectorAll(".stepnav button").forEach((b) => b.addEventListener("click", () => goStep(Number(b.getAttribute("data-step")))));
   const body = root.querySelector("#match-body");
   const nav = root.querySelector("#match-nav");
-  function paintStatus() {
-    root.querySelector("#match-status").innerHTML =
-      "<span>" + esc(profile.name || "未填企业") + "</span><span>进入匹配 " + rows.length + " 条</span><span>已纳入 " + included.length + " 条</span>" +
-      "<span>符合 " + counts["符合"] + " · 待确认 " + counts["待确认"] + " · 差条件 " + counts["差条件"] + " · 已持有 " + counts["已持有"] + "</span>";
-  }
   function goStep(n) {
     if (n > 0 && !S.profile.name.trim()) { matchState.nameError = "先填企业全称。"; matchState.step = 0; renderMatch(root); return; }
     matchState.nameError = ""; saveProfile(); matchState.step = n; renderMatch(root);
@@ -980,7 +974,6 @@ function renderMatch(root) {
   const saveBtn = el('<button type="button" class="btn-plain">保存企业信息</button>');
   saveBtn.addEventListener("click", () => { saveProfile(); saveBtn.textContent = "已保存"; setTimeout(() => { saveBtn.textContent = "保存企业信息"; }, 1500); });
   nav.appendChild(saveBtn);
-  paintStatus();
 
   const toggleList = (fieldName, value) => {
     const list = S.profile[fieldName];
@@ -1114,7 +1107,7 @@ function renderMatch(root) {
 
   if (step === 3) {
     const wrap = el('<div></div>');
-    wrap.appendChild(el('<p class="dim" style="margin:0">进入匹配 ' + rows.length + " 条：符合 " + counts["符合"] + " · 待确认 " + counts["待确认"] + " · 差条件 " + counts["差条件"] + " · 已持有 " + counts["已持有"] + " · 未纳入 " + counts["未纳入"] + "。每条可去掉、加回、上移、下移或拖拽排序，调整会自动保存。</p>"));
+    wrap.appendChild(el('<p class="dim" style="margin:0">每条可去掉、加回、上移、下移或拖拽排序，调整会自动保存。</p>'));
     const move = (key, dir) => {
       const order = rows.map((r) => r.policy.key);
       const i = order.indexOf(key), j = i + dir;
@@ -1164,10 +1157,10 @@ function renderMatch(root) {
       row.addEventListener("drop", () => dropOn(r.policy.key));
       return row;
     };
-    wrap.appendChild(el('<h3 class="section-h" style="margin-top:20px">已纳入（' + included.length + " 条）</h3>"));
+    wrap.appendChild(el('<h3 class="section-h" style="margin-top:20px">已纳入</h3>'));
     const incDiv = el("<div></div>"); included.forEach((r) => incDiv.appendChild(renderRow(r))); wrap.appendChild(incDiv);
     if (!included.length) wrap.appendChild(el('<p class="dim" style="padding:12px 0">暂无纳入的政策。</p>'));
-    wrap.appendChild(el('<h3 class="section-h" style="margin-top:32px">未纳入（' + notIncluded.length + " 条）</h3>"));
+    wrap.appendChild(el('<h3 class="section-h" style="margin-top:32px">未纳入</h3>'));
     const excDiv = el("<div></div>"); notIncluded.forEach((r) => excDiv.appendChild(renderRow(r))); wrap.appendChild(excDiv);
     body.appendChild(wrap);
   }
@@ -1176,7 +1169,7 @@ function renderMatch(root) {
     const bookRows = included.filter((r) => !isMianShenJiXiang(r.policy));
     const mianCount = included.length - bookRows.length;
     const wrap = el('<div></div>');
-    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的 ' + bookRows.length + " 条生成 Word 规划书" + (mianCount ? "（另有 " + mianCount + " 条免申即享政策不用申报，不进规划书）" : "") + "，包含公司概况、项目规划总表、项目明细与咨询建议。政策名称可点击查看官方原文。</p>"));
+    wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的政策生成 Word 规划书' + (mianCount ? "（免申即享政策不用申报，不进规划书）" : "") + "，包含公司概况、项目规划总表、项目明细与咨询建议。政策名称可点击查看官方原文。</p>"));
     const btns = el('<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px"></div>');
     const gen = el('<button type="button" class="btn-primary">生成并下载规划书（Word）</button>');
     gen.disabled = !bookRows.length;
