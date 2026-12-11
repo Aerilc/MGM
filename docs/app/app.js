@@ -438,6 +438,7 @@ function renderMonitor(root) {
   const dateIn = el('<input type="date" class="input mon-date" aria-label="选择日期">');
   dateIn.value = monState.day; dateIn.min = earliestDay; dateIn.max = today;
   dateIn.addEventListener("change", () => { if (dateIn.value) pickDay(dateIn.value); });
+  dateIn.addEventListener("click", () => { try { dateIn.showPicker(); } catch (e) { /* 不支持时走原生图标 */ } });
   const next = el('<button type="button" class="btn-plain">后一天</button>');
   next.disabled = monState.day >= today;
   next.addEventListener("click", () => pickDay(addDays(monState.day, 1)));
