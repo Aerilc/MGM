@@ -183,14 +183,6 @@ const CHECK = '<svg width="12" height="12" viewBox="0 0 24 24" fill="none" strok
 const XICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M5 5l14 14M19 5L5 19"/></svg>';
 
 /* ================= monitor data layer (MGM 口径) ================= */
-const ORG_COLORS = {
-  "北京市经济和信息化局": "#1E7A46", "北京市科学技术委员会": "#1D5FA8",
-  "北京市发展和改革委员会": "#94701C", "北京经济技术开发区管委会": "#B02A5E",
-  "通州区人民政府": "#0E7C86", "北京市政策兑现专区": "#E8490F",
-  "优质中小企业梯度培育平台": "#5F7A1E", "工业和信息化部": "#7C2D12",
-  "北京市人民政府": "#8A3324",
-};
-function orgColor(o) { return ORG_COLORS[o] || "#6B5B45"; }
 
 const ZONES = [
   { k: "cd", name: "申报中·即将截止" },
@@ -226,8 +218,6 @@ function classify(a, today) {
   if (a.d && a.d >= addDays(today, -14)) return "fresh";
   return "end";
 }
-const FAMILIES = ["政策文件", "政策解读", "通知公告", "新闻动态", "数据发布", "互动征集", "申报项目"];
-function familyLabel(fm) { return fm; }
 function matchesQuery(a, q) {
   if (!q.trim()) return true;
   const hay = (a.t + " " + (a.rg || "") + " " + (a.gv || "")).toLowerCase();
@@ -241,7 +231,7 @@ function articleRowHTML(a, today) {
   if (a.d) meta += "<span>发布 " + esc(a.d) + "</span>";
   if (a.st) meta += "<span>" + esc(a.st) + "</span>";
   if (a.de) meta += "<span>截止 " + esc(a.de) + (left != null && left >= 0 ? "（剩 " + left + " 天）" : "") + "</span>";
-  if (a.mm != null) meta += "<span>最高 " + a.mm + " 万元</span>";
+  if (a.mm != null && a.mm > 0) meta += "<span>最高 " + a.mm + " 万元</span>";
   return '<div class="arow">' +
     '<div class="arow-main"><a class="arow-title" href="' + esc(a.u) + '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
     '<div class="arow-meta">' + meta + "</div></div></div>";
@@ -378,57 +368,6 @@ function buildMultiSelect(opts) {
   return root;
 }
 
-/* 收起式单选 */
-function buildSingleSelect(opts) {
-  const cancellable = opts.cancellable !== false;
-  const wrap = el('<div class="ssel"><span class="ssel-label">' + esc(opts.label) + '</span></div>');
-  const root = el('<div class="ssel-wrap"></div>');
-  wrap.appendChild(root);
-  let open = false;
-  const btn = el('<button type="button" class="ssel-btn" aria-haspopup="listbox"></button>');
-  btn.setAttribute("aria-label", opts.label);
-  const panel = el('<div class="dropdown" role="listbox" style="display:none"></div>');
-  panel.setAttribute("aria-label", opts.label);
-  root.appendChild(btn); root.appendChild(panel);
-  const dd = registerDropdown(root, panel, () => { open = false; paintBtn(); });
-  function current() { return opts.options.find((o) => o.value === opts.value); }
-  function paintBtn() {
-    const cur = current();
-    btn.innerHTML = '<span class="truncate">' + esc(cur ? cur.label : "全部") + "</span>" +
-      '<span class="ssel-right">' + CHEV + "</span>";
-    btn.querySelector(".chev").classList.toggle("open", open);
-    btn.setAttribute("aria-expanded", String(open));
-  }
-  function paintPanel() {
-    let h = '<div class="scroll">';
-    opts.options.forEach((o) => {
-      const sel = o.value === opts.value;
-      h += '<button type="button" class="opt' + (sel ? " selected" : "") + '" role="option" aria-selected="' + sel + '" data-v="' + esc(o.value) + '">' +
-        '<span class="truncate">' + esc(o.label) + "</span></button>";
-    });
-    h += "</div>";
-    if (cancellable && opts.value !== "") {
-      h += '<div class="foot" style="justify-content:flex-end"><button type="button" class="btn-small" data-clear="1" style="border:none">清空</button></div>';
-    }
-    panel.innerHTML = h;
-    panel.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => {
-      const v = b.getAttribute("data-v");
-      opts.onChange(cancellable && v !== "" && v === opts.value ? "" : v);
-      dd.close();
-    }));
-    const clr = panel.querySelector("[data-clear]");
-    if (clr) clr.addEventListener("click", () => { opts.onChange(""); dd.close(); });
-  }
-  btn.addEventListener("click", () => {
-    if (open) { dd.close(); return; }
-    if (openDropdown) openDropdown.close();
-    open = true; panel.style.display = "flex"; openDropdown = dd; paintBtn(); paintPanel();
-  });
-  paintBtn();
-  wrap.refresh = paintBtn;
-  return wrap;
-}
-
 /* 表单控件 */
 function fieldWrap(label, control, hint) {
   const w = el('<label class="field"><span class="flabel">' + esc(label) + "</span></label>");
@@ -487,17 +426,17 @@ function renderMonitor(root) {
     '<section id="mon-daylist" style="margin-top:16px"></section>';
 
   const daybar = root.querySelector("#mon-daybar");
-  const prev = el('<button type="button" class="btn-small">前一天</button>');
+  const prev = el('<button type="button" class="btn-plain">前一天</button>');
   prev.addEventListener("click", () => pickDay(addDays(monState.day, -1)));
-  const dateIn = el('<input type="date" class="input" style="width:auto;border-radius:999px;padding:6px 16px" aria-label="选择日期">');
+  const dateIn = el('<input type="date" class="input mon-date" aria-label="选择日期">');
   dateIn.value = monState.day; dateIn.max = today;
   dateIn.addEventListener("change", () => { if (dateIn.value) pickDay(dateIn.value); });
-  const next = el('<button type="button" class="btn-small">后一天</button>');
+  const next = el('<button type="button" class="btn-plain">后一天</button>');
   next.disabled = monState.day >= today;
   next.addEventListener("click", () => pickDay(addDays(monState.day, 1)));
   daybar.appendChild(prev); daybar.appendChild(dateIn); daybar.appendChild(next);
   if (monState.day !== today) {
-    const back = el('<button type="button" class="btn-small">回到今天</button>');
+    const back = el('<button type="button" class="btn-plain">回到今天</button>');
     back.addEventListener("click", () => pickDay(today));
     daybar.appendChild(back);
   }
@@ -564,6 +503,38 @@ function libDeptOf(a) {
   if (a.gv) return a.gv;
   return LIB_DEPT_OF_ORG[a.o] || "";
 }
+/* 筛选维度元数据：地区选项、层级是否有「其他」、主管部门联动
+   （市级/国家级直选部门；区级或未选层级须先选地区，部门只列该地区）。
+   政策库与新闻与数据共用同一口径。 */
+function filterMeta(arts) {
+  const regionSet = new Set();
+  const deptByRegion = new Map(), deptByLevel = new Map();
+  let hasOther = false;
+  arts.forEach((a) => {
+    const r = libRegionOf(a), d = libDeptOf(a), lv = libLevelOf(a);
+    if (r) regionSet.add(r);
+    if (lv === "其他") hasOther = true;
+    if (!d) return;
+    if (r) {
+      if (!deptByRegion.has(r)) deptByRegion.set(r, new Map());
+      const m = deptByRegion.get(r); m.set(d, (m.get(d) || 0) + 1);
+    }
+    if (!deptByLevel.has(lv)) deptByLevel.set(lv, new Map());
+    const m2 = deptByLevel.get(lv); m2.set(d, (m2.get(d) || 0) + 1);
+  });
+  const sortDepts = (m) => m ? [...m.keys()].sort((x, y) => m.get(y) - m.get(x) || (x < y ? -1 : 1)) : [];
+  return {
+    hasOther,
+    regionOptions: LIB_REGION_ORDER.filter((r) => regionSet.has(r))
+      .concat([...regionSet].filter((r) => LIB_REGION_ORDER.indexOf(r) < 0).sort()),
+    deptEnabled: (st) => st.level === "市级" || st.level === "国家级" || !!st.region,
+    allowedDepts: (st) => {
+      if (st.level === "市级" || st.level === "国家级") return sortDepts(deptByLevel.get(st.level));
+      if (st.region) return sortDepts(deptByRegion.get(st.region));
+      return [];
+    },
+  };
+}
 function libCardHTML(a, today) {
   const left = a.de ? daysLeft(a.de, today) : null;
   let status = "", statusCls = "";
@@ -589,6 +560,70 @@ function libCardHTML(a, today) {
 }
 const libState = { q: "", zone: "", level: "", region: "", dept: "", sort: "urgency", limit: 100 };
 const LIB_HOT_WORDS = ["专精特新", "高新技术企业", "贷款贴息", "首台套", "研发费用", "人才"];
+function buildFilterBlock(refreshers, title, groups, getValue, onPick, searchable, extra) {
+  const block = el('<section class="lib-filter"></section>');
+  const head = el('<button type="button" class="lib-filter-head" aria-haspopup="listbox" aria-expanded="false"></button>');
+  head.setAttribute("aria-label", title);
+  const panel = el('<div class="lib-filter-panel" role="listbox" style="display:none"></div>');
+  panel.setAttribute("aria-label", title);
+  block.appendChild(head); block.appendChild(panel);
+  let query = "", open = false;
+  const dd = registerDropdown(block, panel, () => { open = false; paintHead(); });
+  if (searchable) {
+    const sIn = el('<input class="input lib-filter-search" type="search" aria-label="搜索' + esc(title) +
+      '" placeholder="搜' + esc(title) + '">');
+    sIn.addEventListener("input", () => { query = sIn.value.trim(); paintList(); });
+    panel.appendChild(sIn);
+  }
+  const list = el('<div class="lib-opts lib-opts-scroll"></div>');
+  panel.appendChild(list);
+  const groupsNow = () => (typeof groups === "function" ? groups() : groups);
+  function curLabel() {
+    const cur = getValue();
+    for (const g of groupsNow()) for (const o of g.options) if (o.value === cur) return o.label;
+    return "全部";
+  }
+  function paintHead() {
+    const cur = getValue();
+    const dis = !!(extra && extra.disabled && extra.disabled());
+    head.disabled = dis;
+    head.innerHTML = '<span class="lib-filter-title">' + esc(title) + "</span>" +
+      '<span class="lib-filter-cur' + (cur && !dis ? " on" : "") + '">' +
+      esc(dis && extra.hint ? extra.hint : curLabel()) + "</span>" + CHEV;
+    head.querySelector(".chev").classList.toggle("open", open);
+    head.setAttribute("aria-expanded", String(open));
+  }
+  function paintList() {
+    const cur = getValue();
+    let h = "";
+    groupsNow().forEach((g) => {
+      const opts = query ? g.options.filter((o) => o.label.indexOf(query) > -1) : g.options;
+      if (!opts.length) return;
+      if (g.sub) h += '<p class="lib-opt-sub">' + esc(g.sub) + "</p>";
+      opts.forEach((o) => {
+        const on = o.value === cur;
+        h += '<button type="button" class="lib-opt' + (on ? " on" : "") + '" role="option" aria-selected="' + on +
+          '" data-v="' + esc(o.value) + '">' + esc(o.label) + "</button>";
+      });
+    });
+    list.innerHTML = h || '<p class="small dim" style="margin:4px 0">没有匹配的选项</p>';
+    list.querySelectorAll(".lib-opt").forEach((b) => b.addEventListener("click", () => {
+      const v = b.getAttribute("data-v");
+      onPick(v !== "" && v === getValue() ? "" : v);
+      dd.close();
+    }));
+  }
+  function paint() { paintHead(); paintList(); }
+  head.addEventListener("click", () => {
+    if (open) { dd.close(); return; }
+    if (openDropdown) openDropdown.close();
+    open = true; panel.style.display = "block"; openDropdown = dd; paint();
+  });
+  paint();
+  refreshers.push(paint);
+  return block;
+}
+
 function renderLibrary(root) {
   const today = shanghaiToday();
   if (libState.zone === "wind") libState.zone = "";
@@ -602,38 +637,10 @@ function renderLibrary(root) {
   const regionOf = cached(libRegionOf);
   const deptOf = cached(libDeptOf);
 
-  const regionSet = new Set(), deptCount = new Map();
-  let hasOther = false;
-  arts.forEach((a) => {
-    const r = regionOf(a); if (r) regionSet.add(r);
-    const d = deptOf(a); if (d) deptCount.set(d, (deptCount.get(d) || 0) + 1);
-    if (levelOf(a) === "其他") hasOther = true;
-  });
-  const regionOptions = LIB_REGION_ORDER.filter((r) => regionSet.has(r))
-    .concat([...regionSet].filter((r) => LIB_REGION_ORDER.indexOf(r) < 0).sort());
-  const deptOptions = [...deptCount.keys()]
-    .sort((x, y) => deptCount.get(y) - deptCount.get(x) || (x < y ? -1 : 1));
-  const deptByRegion = new Map(), deptByLevel = new Map();
-  arts.forEach((a) => {
-    const d = deptOf(a); if (!d) return;
-    const r = regionOf(a), lv = levelOf(a);
-    if (r) { if (!deptByRegion.has(r)) deptByRegion.set(r, new Map());
-      const m = deptByRegion.get(r); m.set(d, (m.get(d) || 0) + 1); }
-    if (!deptByLevel.has(lv)) deptByLevel.set(lv, new Map());
-    const m2 = deptByLevel.get(lv); m2.set(d, (m2.get(d) || 0) + 1);
-  });
-  const sortDepts = (m) => m ? [...m.keys()].sort((x, y) => m.get(y) - m.get(x) || (x < y ? -1 : 1)) : [];
-  // 主管部门联动：市级/国家级直接可选（列该层级主管部门）；
-  // 区级或未选层级须先选所在地区，选项只列该地区主管部门。
-  function deptEnabled() {
-    return libState.level === "市级" || libState.level === "国家级" || !!libState.region;
-  }
-  function allowedDepts() {
-    if (libState.level === "市级" || libState.level === "国家级")
-      return sortDepts(deptByLevel.get(libState.level));
-    if (libState.region) return sortDepts(deptByRegion.get(libState.region));
-    return [];
-  }
+  const meta = filterMeta(arts);
+  const regionOptions = meta.regionOptions, hasOther = meta.hasOther;
+  const deptEnabled = () => meta.deptEnabled(libState);
+  const allowedDepts = () => meta.allowedDepts(libState);
   function validateDept() {
     if (libState.dept && allowedDepts().indexOf(libState.dept) < 0) libState.dept = "";
   }
@@ -644,12 +651,11 @@ function renderLibrary(root) {
     '<input id="lib-q" class="input search-input" aria-label="搜索政策" placeholder="搜索标题、区域、主管部门（Ctrl+K）">' +
     '<div class="lib-hot"><span>热门搜索</span>' +
     LIB_HOT_WORDS.map((w) => '<button type="button" class="btn-small" data-hot="' + esc(w) + '">' + esc(w) + "</button>").join("") +
-    "</div>" +
-    '<div class="lib-toolbar"><div id="lib-tags"></div>' +
     '<label class="lib-sort">排序<select id="lib-sort" class="input" aria-label="排序方式">' +
     '<option value="urgency">紧急度</option><option value="deadline">截止时间最近</option>' +
     '<option value="money">金额从高到低</option><option value="date">发布日期最新</option>' +
     "</select></label></div>" +
+    '<div class="lib-toolbar" id="lib-toolbar" style="display:none"><div id="lib-tags"></div></div>' +
     '<div id="lib-list"></div><div id="lib-more" style="margin-top:16px"></div>' +
     "</section></div>";
 
@@ -666,86 +672,23 @@ function renderLibrary(root) {
 
   const refreshers = [];
   function refreshAll() { validateDept(); refreshers.forEach((p) => p()); paintTags(); paintResults(); }
-  function filterBlock(title, groups, getValue, onPick, searchable, extra) {
-    const block = el('<section class="lib-filter"></section>');
-    const head = el('<button type="button" class="lib-filter-head" aria-haspopup="listbox" aria-expanded="false"></button>');
-    head.setAttribute("aria-label", title);
-    const panel = el('<div class="lib-filter-panel" role="listbox" style="display:none"></div>');
-    panel.setAttribute("aria-label", title);
-    block.appendChild(head); block.appendChild(panel);
-    let query = "", open = false;
-    const dd = registerDropdown(block, panel, () => { open = false; paintHead(); });
-    if (searchable) {
-      const sIn = el('<input class="input lib-filter-search" type="search" aria-label="搜索' + esc(title) +
-        '" placeholder="搜' + esc(title) + '">');
-      sIn.addEventListener("input", () => { query = sIn.value.trim(); paintList(); });
-      panel.appendChild(sIn);
-    }
-    const list = el('<div class="lib-opts lib-opts-scroll"></div>');
-    panel.appendChild(list);
-    const groupsNow = () => (typeof groups === "function" ? groups() : groups);
-    function curLabel() {
-      const cur = getValue();
-      for (const g of groupsNow()) for (const o of g.options) if (o.value === cur) return o.label;
-      return "全部";
-    }
-    function paintHead() {
-      const cur = getValue();
-      const dis = !!(extra && extra.disabled && extra.disabled());
-      head.disabled = dis;
-      head.innerHTML = '<span class="lib-filter-title">' + esc(title) + "</span>" +
-        '<span class="lib-filter-cur' + (cur && !dis ? " on" : "") + '">' +
-        esc(dis && extra.hint ? extra.hint : curLabel()) + "</span>" + CHEV;
-      head.querySelector(".chev").classList.toggle("open", open);
-      head.setAttribute("aria-expanded", String(open));
-    }
-    function paintList() {
-      const cur = getValue();
-      let h = "";
-      groupsNow().forEach((g) => {
-        const opts = query ? g.options.filter((o) => o.label.indexOf(query) > -1) : g.options;
-        if (!opts.length) return;
-        if (g.sub) h += '<p class="lib-opt-sub">' + esc(g.sub) + "</p>";
-        opts.forEach((o) => {
-          const on = o.value === cur;
-          h += '<button type="button" class="lib-opt' + (on ? " on" : "") + '" role="option" aria-selected="' + on +
-            '" data-v="' + esc(o.value) + '">' + esc(o.label) + "</button>";
-        });
-      });
-      list.innerHTML = h || '<p class="small dim" style="margin:4px 0">没有匹配的选项</p>';
-      list.querySelectorAll(".lib-opt").forEach((b) => b.addEventListener("click", () => {
-        const v = b.getAttribute("data-v");
-        onPick(v !== "" && v === getValue() ? "" : v);
-        dd.close();
-      }));
-    }
-    function paint() { paintHead(); paintList(); }
-    head.addEventListener("click", () => {
-      if (open) { dd.close(); return; }
-      if (openDropdown) openDropdown.close();
-      open = true; panel.style.display = "block"; openDropdown = dd; paint();
-    });
-    paint();
-    refreshers.push(paint);
-    return block;
-  }
   const pick = (key) => (v) => { libState[key] = v; libState.limit = 100; refreshAll(); };
   const rail = root.querySelector("#lib-rail");
-  rail.appendChild(filterBlock("申报状态", [
+  rail.appendChild(buildFilterBlock(refreshers, "申报状态", [
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(["cd", "money", "end"].map((k) => ({ value: k, label: zoneName(k) }))) },
     { sub: "文件类别", options: ["fresh", "win", "rule"].map((k) => ({ value: k, label: zoneName(k) })) },
   ], () => libState.zone, pick("zone"), false));
-  rail.appendChild(filterBlock("政策层级", [
+  rail.appendChild(buildFilterBlock(refreshers, "政策层级", [
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(["国家级", "市级", "区级"].concat(hasOther ? ["其他"] : [])
         .map((v) => ({ value: v, label: v }))) },
   ], () => libState.level, pick("level"), false));
-  rail.appendChild(filterBlock("所在地区", [
+  rail.appendChild(buildFilterBlock(refreshers, "所在地区", [
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(regionOptions.map((v) => ({ value: v, label: v }))) },
   ], () => libState.region, pick("region"), true));
-  rail.appendChild(filterBlock("主管部门", () => [
+  rail.appendChild(buildFilterBlock(refreshers, "主管部门", () => [
     { sub: null, options: [{ value: "", label: "全部" }]
       .concat(allowedDepts().map((v) => ({ value: v, label: v }))) },
   ], () => libState.dept, pick("dept"), true,
@@ -760,8 +703,9 @@ function renderLibrary(root) {
     if (libState.dept) tags.push({ key: "dept", label: libState.dept });
     const wrap = root.querySelector("#lib-tags");
     wrap.innerHTML = "";
-    if (!tags.length) { wrap.style.display = "none"; return; }
-    wrap.style.display = "flex";
+    const bar = root.querySelector("#lib-toolbar");
+    if (!tags.length) { bar.style.display = "none"; return; }
+    bar.style.display = "flex";
     tags.forEach((t) => {
       const c = el('<span class="chip">' + esc(t.label) + "</span>");
       const x = el('<button type="button" aria-label="撤销 ' + esc(t.label) + '">' + XICON + "</button>");
@@ -830,29 +774,100 @@ function renderLibrary(root) {
 }
 
 /* ================= 新闻与数据 ================= */
-const newsState = { q: "", limit: 100 };
+const newsState = { q: "", cat: "", level: "", region: "", dept: "", limit: 100 };
 function renderNews(root) {
   const today = shanghaiToday();
   const items = S.data.articles
     .filter((a) => classify(a, today) === "wind")
     .sort((x, y) => { const a = x.d || "", b = y.d || ""; return a === b ? 0 : a < b ? 1 : -1; });
+  const meta = filterMeta(items);
+  const catOptions = ["新闻动态", "数据发布", "互动征集"].filter((c) => items.some((a) => a.fm === c));
+  const deptEnabled = () => meta.deptEnabled(newsState);
+  const allowedDepts = () => meta.allowedDepts(newsState);
+  function validateDept() {
+    if (newsState.dept && allowedDepts().indexOf(newsState.dept) < 0) newsState.dept = "";
+  }
   root.innerHTML = pageTitle("新闻与数据") +
+    '<div class="lib-layout"><aside class="lib-rail" id="news-rail" aria-label="筛选"></aside>' +
+    '<section class="lib-main">' +
     '<input id="news-q" class="input search-input" aria-label="搜索新闻与数据" placeholder="搜索标题、主管部门">' +
-    '<div id="news-list" style="margin-top:8px"></div><div id="news-more" style="margin-top:16px"></div>';
+    '<div class="lib-toolbar" id="news-toolbar" style="display:none"><div id="news-tags"></div></div>' +
+    '<div id="news-list"></div><div id="news-more" style="margin-top:16px"></div>' +
+    "</section></div>";
   const qIn = root.querySelector("#news-q");
   qIn.value = newsState.q;
-  qIn.addEventListener("input", () => { newsState.q = qIn.value; newsState.limit = 100; paint(); });
+  qIn.addEventListener("input", () => { newsState.q = qIn.value; newsState.limit = 100; paintTags(); paint(); });
+  const refreshers = [];
+  function refreshAll() { validateDept(); refreshers.forEach((fn) => fn()); paintTags(); paint(); }
+  const pick = (key) => (v) => { newsState[key] = v; newsState.limit = 100; refreshAll(); };
+  const rail = root.querySelector("#news-rail");
+  rail.appendChild(buildFilterBlock(refreshers, "类别", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(catOptions.map((v) => ({ value: v, label: v }))) },
+  ], () => newsState.cat, pick("cat"), false));
+  rail.appendChild(buildFilterBlock(refreshers, "政策层级", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(["国家级", "市级", "区级"].concat(meta.hasOther ? ["其他"] : [])
+        .map((v) => ({ value: v, label: v }))) },
+  ], () => newsState.level, pick("level"), false));
+  rail.appendChild(buildFilterBlock(refreshers, "所在地区", [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(meta.regionOptions.map((v) => ({ value: v, label: v }))) },
+  ], () => newsState.region, pick("region"), true));
+  rail.appendChild(buildFilterBlock(refreshers, "主管部门", () => [
+    { sub: null, options: [{ value: "", label: "全部" }]
+      .concat(allowedDepts().map((v) => ({ value: v, label: v }))) },
+  ], () => newsState.dept, pick("dept"), true,
+  { disabled: () => !deptEnabled(), hint: "先选所在地区" }));
+  function paintTags() {
+    const tags = [];
+    if (newsState.q.trim()) tags.push({ key: "q", label: "关键词：" + newsState.q.trim() });
+    if (newsState.cat) tags.push({ key: "cat", label: newsState.cat });
+    if (newsState.level) tags.push({ key: "level", label: newsState.level });
+    if (newsState.region) tags.push({ key: "region", label: newsState.region });
+    if (newsState.dept) tags.push({ key: "dept", label: newsState.dept });
+    const wrap = root.querySelector("#news-tags");
+    const bar = root.querySelector("#news-toolbar");
+    wrap.innerHTML = "";
+    if (!tags.length) { bar.style.display = "none"; return; }
+    bar.style.display = "flex";
+    tags.forEach((t) => {
+      const c = el('<span class="chip">' + esc(t.label) + "</span>");
+      const x = el('<button type="button" aria-label="撤销 ' + esc(t.label) + '">' + XICON + "</button>");
+      x.addEventListener("click", () => {
+        newsState[t.key] = ""; newsState.limit = 100;
+        if (t.key === "q") qIn.value = "";
+        refreshAll();
+      });
+      c.appendChild(x); wrap.appendChild(c);
+    });
+    const clear = el('<button type="button" class="btn-small">清空全部筛选</button>');
+    clear.addEventListener("click", () => {
+      Object.assign(newsState, { q: "", cat: "", level: "", region: "", dept: "", limit: 100 });
+      qIn.value = "";
+      refreshAll();
+    });
+    wrap.appendChild(clear);
+  }
   function paint() {
     const q = newsState.q.trim().toLowerCase();
-    const rows = q ? items.filter((a) => (a.t + " " + (libDeptOf(a) || "")).toLowerCase().indexOf(q) > -1) : items;
+    const rows = items.filter((a) => {
+      if (newsState.cat && a.fm !== newsState.cat) return false;
+      if (newsState.level && libLevelOf(a) !== newsState.level) return false;
+      if (newsState.region && libRegionOf(a) !== newsState.region) return false;
+      if (newsState.dept && libDeptOf(a) !== newsState.dept) return false;
+      if (q && (a.t + " " + (libDeptOf(a) || "")).toLowerCase().indexOf(q) === -1) return false;
+      return true;
+    });
     root.querySelector("#news-list").innerHTML = rows.length
       ? rows.slice(0, newsState.limit).map((a) => {
           const gv = libDeptOf(a);
-          const meta = (gv ? "<span>" + esc(gv) + "</span>" : "") +
+          const metaHtml = (a.fm ? "<span>" + esc(a.fm) + "</span>" : "") +
+            (gv ? "<span>" + esc(gv) + "</span>" : "") +
             (a.d ? "<span>发布 " + esc(a.d) + "</span>" : "");
           return '<div class="arow"><div class="arow-main"><a class="arow-title" href="' + esc(a.u) +
             '" target="_blank" rel="noreferrer">' + esc(a.t) + "</a>" +
-            (meta ? '<div class="arow-meta">' + meta + "</div>" : "") + "</div></div>";
+            (metaHtml ? '<div class="arow-meta">' + metaHtml + "</div>" : "") + "</div></div>";
         }).join("")
       : '<p class="dim" style="padding:16px 0">没有符合条件的条目。</p>';
     const more = root.querySelector("#news-more");
@@ -860,6 +875,7 @@ function renderNews(root) {
     if (rows.length > newsState.limit)
       more.querySelector("button").addEventListener("click", () => { newsState.limit += 100; paint(); });
   }
+  paintTags();
   paint();
 }
 
@@ -868,7 +884,7 @@ function openSearch() {
   const today = shanghaiToday();
   const rootEl = document.getElementById("overlay-root");
   const ov = el('<div class="overlay" role="dialog" aria-label="搜索政策"></div>');
-  ov.innerHTML = '<div class="overlay-panel"><input class="input search-input" aria-label="搜索关键词" placeholder="搜索标题、机构、栏目、区域、主管部门">' +
+  ov.innerHTML = '<div class="overlay-panel"><input class="input search-input" aria-label="搜索关键词" placeholder="搜索标题、区域、主管部门">' +
     '<div class="overlay-results"></div><div style="margin-top:12px;text-align:right"><button type="button" class="btn-small">关闭</button></div></div>';
   rootEl.appendChild(ov);
   const input = ov.querySelector("input");
@@ -1315,7 +1331,7 @@ function renderSelfEval(root) {
           const item = el('<div class="group-item"></div>');
           let ih = '<button type="button" class="title">' + esc(a.t) + '</button><div style="margin-top:2px;display:flex;flex-wrap:wrap;gap:0 12px" class="small dim"><span>' + esc((a.rg || "") + " " + (a.gv || "")) + "</span>";
           if (a.de) ih += "<span>截止 " + esc(a.de) + "（剩 " + daysLeft(a.de, today) + " 天）</span>";
-          if (a.mm != null) ih += "<span>最高 " + a.mm + " 万元</span>";
+          if (a.mm != null && a.mm > 0) ih += "<span>最高 " + a.mm + " 万元</span>";
           ih += "</div>";
           item.innerHTML = ih;
           item.querySelector("button.title").addEventListener("click", () => { evalState.selected = a; renderSelfEval(root); });
@@ -1338,7 +1354,7 @@ function renderSelfEvalDetail(root, selected, today) {
   if (selected.rg) h += "<span>" + esc(selected.rg) + "</span>";
   if (selected.gv) h += "<span>" + esc(selected.gv) + "</span>";
   if (selected.de) h += "<span>截止 " + esc(selected.de) + "（剩 " + daysLeft(selected.de, today) + " 天）</span>";
-  if (selected.mm != null) h += "<span>最高 " + selected.mm + " 万元</span>";
+  if (selected.mm != null && selected.mm > 0) h += "<span>最高 " + selected.mm + " 万元</span>";
   h += '<a href="' + esc(selected.u) + '" target="_blank" rel="noreferrer" style="color:var(--accent)">查看申报原文</a></div>';
   if (policy) {
     h += '<div class="policy-card"><p style="margin:0">对应政策：' + esc(policy.name) + "（" + esc(policy.auth) + " · " + esc(policy.type) + " · 预计申报 " + esc(policy.time) + "）</p>" +
