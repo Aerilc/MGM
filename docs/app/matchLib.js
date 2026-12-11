@@ -5818,6 +5818,38 @@ window.LIB = (() => {
     }
     return null;
   }
+  // 资质自评表单字段：只出这条政策的条件实际引用的企业信息项。
+  // 来源与判定逻辑一一对应：区级政策卡注册区；方向门控/行业口径卡行业；
+  // 已持有判定和前置条件卡已持有资质；六项结构化判定与自动排除各卡其引用的数值。
+  var RULE_EVAL_FIELDS = {
+    "北京市专精特新中小企业认定": ["qualifications", "foundedYear", "revenue", "rdExpense", "inventionPatents"],
+    "国家专精特新“小巨人”企业": ["qualifications", "revenue", "rdExpense", "inventionPatents"],
+    "专精特新重点“小巨人”企业": ["qualifications"],
+    "制造业单项冠军企业": ["foundedYear", "revenue"],
+    "国家发展改革委企业技术中心": ["rdExpense"],
+    "高新技术企业认定": ["revenue", "rdExpense"]
+  };
+  var AUTO_EXCLUDE_FIELDS = {
+    "国家绿色供应链领航企业": ["revenue"],
+    "企业培育奖励": ["revenue"]
+  };
+  function selfEvalFields(policy) {
+    const fields = [];
+    const add = (f) => { if (!fields.includes(f)) fields.push(f); };
+    if (policy.district)
+      add("district");
+    if (FOCUS_GATE[policy.key] || !isGenericPolicy(policy.inds))
+      add("industry");
+    if (HELD_MAP[policy.name])
+      add("qualifications");
+    if (policy.district === null)
+      for (const f of RULE_EVAL_FIELDS[policy.name] || [])
+        add(f);
+    for (const f of AUTO_EXCLUDE_FIELDS[policy.name] || [])
+      add(f);
+    const order = ["district", "industry", "qualifications", "foundedYear", "revenue", "rdExpense", "inventionPatents"];
+    return order.filter((f) => fields.includes(f));
+  }
   function parseWindow(time) {
     const yearM = time.match(/(\d{4})年/);
     const explicitYear = yearM ? Number(yearM[1]) : null;
@@ -6347,5 +6379,5 @@ window.LIB = (() => {
   }
 
   // entry.ts
-  return { POLICIES, GB_CATEGORIES, GB_MIDDLES, findCategory, findMajor, findMiddle, categoryLabel, majorLabel, middleLabel, FOCUS_MIDDLE_MAP, focusLabelsForProfile, ...exports_matching, ...exports_doc, TEMPLATE_PARTS };
+  return { POLICIES, GB_CATEGORIES, GB_MIDDLES, findCategory, findMajor, findMiddle, categoryLabel, majorLabel, middleLabel, FOCUS_MIDDLE_MAP, focusLabelsForProfile, selfEvalFields, ...exports_matching, ...exports_doc, TEMPLATE_PARTS };
 })();
