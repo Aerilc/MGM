@@ -223,6 +223,11 @@ select.input { appearance: auto; }
 .mrow:hover { background: var(--surface); box-shadow: 0 8px 28px rgba(44,62,45,0.06); }
 .mrow-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 4px 12px; }
 .mrow-name { font-size: 14px; font-weight: 500; color: var(--text); }
+a.src-name { color: var(--accent); text-decoration: none; }
+a.src-name:hover { text-decoration: underline; text-underline-offset: 3px; }
+.src-arrow { font-size: 11px; }
+a.src-btn { color: var(--accent); text-decoration: none; font-size: 14px; }
+a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .mrow-actions { margin-left: auto; display: flex; gap: 4px; }
 .mrow details { margin-top: 4px; }
 .mrow summary { cursor: pointer; font-size: 14px; color: var(--accent); }
