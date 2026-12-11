@@ -378,3 +378,61 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 @media (min-width: 640px) { .checks { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
 .checks label { display: flex; gap: 8px; align-items: flex-start; font-size: 14px; cursor: pointer; line-height: 1.6; }
 .checks input { margin-top: 4px; accent-color: var(--accent); }
+
+/* ---------- 政策库两栏：左筛选右列表 ---------- */
+.lib-layout { display: grid; gap: 20px; align-items: start; max-width: 1300px; }
+@media (min-width: 900px) {
+  .lib-layout { grid-template-columns: 280px minmax(0, 1fr); gap: 32px; }
+  .lib-rail {
+    position: sticky; top: 24px; max-height: calc(100vh - 48px);
+    overflow-y: auto; padding-right: 6px;
+  }
+}
+.lib-rail { min-width: 0; }
+.lib-filter { padding: 16px 0; border-bottom: 1px solid var(--border); }
+.lib-filter:first-child { padding-top: 2px; }
+.lib-filter:last-child { border-bottom: none; }
+.lib-filter-title { font-size: 14px; margin: 0 0 10px; color: var(--text); }
+.lib-filter-search {
+  height: 36px; padding: 6px 14px; border-radius: 999px;
+  box-shadow: none; font-size: 13px; margin-bottom: 8px;
+}
+.lib-opts { display: flex; flex-direction: column; gap: 2px; }
+.lib-opts-scroll { max-height: 264px; overflow-y: auto; }
+.lib-opt {
+  border: none; background: transparent; text-align: left; min-height: 0;
+  padding: 6px 12px; border-radius: 999px; font-size: 14px; color: var(--text);
+  transition: all 0.2s;
+}
+.lib-opt:hover { background: var(--sand); }
+.lib-opt.on { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+.lib-opt-sub { margin: 10px 0 4px; padding: 0 12px; font-size: 12px; color: var(--dim); }
+.lib-main { min-width: 0; }
+.lib-hot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin-top: 10px; }
+.lib-hot > span { font-size: 12px; color: var(--dim); }
+.lib-toolbar {
+  display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-top: 14px;
+}
+#lib-tags { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; flex: 1; min-width: 0; }
+.lib-sort {
+  display: flex; align-items: center; gap: 8px; margin-left: auto;
+  font-size: 13px; color: var(--dim);
+}
+.lib-sort select {
+  width: auto; height: 36px; padding: 6px 12px;
+  border-radius: 999px; box-shadow: none; font-size: 13px;
+}
+.lib-card {
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+  padding: 14px 16px; margin-top: 10px; transition: border-color 0.2s;
+}
+.lib-card:hover { border-color: var(--leaf); }
+.lib-card-title { font-size: 14.5px; font-weight: 500; line-height: 1.65; text-decoration: none; }
+.lib-card-title:hover { color: var(--accent); text-decoration: underline; }
+.lib-card-meta {
+  margin-top: 6px; display: flex; flex-wrap: wrap; gap: 2px 14px;
+  font-size: 12.5px; color: var(--dim);
+}
+.lib-status.live { color: var(--accent); font-weight: 500; }
+.lib-money { color: var(--earth); font-weight: 500; }
+@media (prefers-color-scheme: dark) { .lib-money { color: var(--gold); } }
