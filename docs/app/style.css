@@ -128,6 +128,7 @@ select.input { appearance: auto; }
 .field { display: block; }
 .field > span.flabel { display: block; margin-bottom: 4px; font-size: 14px; color: var(--text); }
 .field .hint { display: block; margin-top: 4px; font-size: 12px; color: var(--dim); }
+.field .hint:empty { display: none; }
 .grid2 { display: grid; gap: 16px; }
 @media (min-width: 640px) { .grid2 { grid-template-columns: 1fr 1fr; } }
 .dim { color: var(--dim); }
@@ -304,24 +305,27 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
   border-bottom: 1px solid var(--border);
 }
 .qual-form .section-h:first-child { margin-top: 2px; }
-.qual-grid { display: grid; gap: 18px 28px; margin-top: 16px; align-items: start; }
+.qual-grid { display: grid; column-gap: 28px; row-gap: 6px; margin-top: 4px; }
 @media (min-width: 640px) {
   .qual-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .qual-wide { grid-column: 1 / -1; }
 }
-.qual-field .flabel {
-  display: block; margin-bottom: 6px; font-size: 13.5px; line-height: 1.5; color: var(--text);
+/* 字段三行（标签/控件/提示）共享行轨道：同行控件对齐，标签不留定高空档。
+   间距节奏：标签→控件 6px（行距），字段间 18px（行距 6 + 标签上边距 12），分组标题 28px。 */
+.qual-field {
+  display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px;
 }
-@media (min-width: 640px) {
-  /* 标签区定高两行，同行控件齐平 */
-  .qual-grid .qual-field .flabel { min-height: 3em; }
-  .qual-grid .qual-wide .flabel { min-height: 0; }
+.qual-field.field > span.flabel {
+  display: block; margin: 12px 0 0; line-height: 1.5; color: var(--text);
 }
+.qual-field > :nth-child(2) { align-self: start; justify-self: start; }
+.qual-field > .checks { justify-self: stretch; }
 .qual-field .input {
   height: 40px; max-width: 100%; padding: 8px 14px; border-radius: 12px;
   box-shadow: none; font-size: 14px;
 }
-.qual-field .hint { margin-top: 6px; max-width: 360px; line-height: 1.6; }
+.qual-field .hint { margin-top: 0; max-width: 360px; line-height: 1.6; }
+.qual-field .hint:empty { display: block; }
 .qual-wide .hint { max-width: 560px; }
 .seg {
   display: inline-flex; flex-wrap: wrap; gap: 2px; max-width: 100%;
@@ -335,6 +339,16 @@ a.src-btn:hover { text-decoration: underline; text-underline-offset: 3px; }
 .seg button.active { background: var(--accent); color: var(--on-accent); font-weight: 500; }
 #se-form { max-width: 860px; }
 #se-form .input { height: 40px; padding: 8px 14px; border-radius: 12px; box-shadow: none; }
+/* 在申报政策详情表单与三套资质表单同一套间距节奏 */
+#se-form .grid2 { column-gap: 28px; row-gap: 6px; }
+#se-form .grid2 > .field {
+  display: grid; grid-template-rows: subgrid; grid-row: span 3; row-gap: 6px;
+}
+#se-form .field > span.flabel { margin: 12px 0 6px; }
+#se-form .grid2 > .field > span.flabel { margin: 12px 0 0; }
+#se-form .grid2 > .field > :nth-child(2) { align-self: start; }
+#se-form .grid2 > .field .hint { margin-top: 0; }
+#se-form .grid2 > .field .hint:empty { display: block; }
 .qual-result {
   border: 1px solid var(--border); border-radius: 24px; background: var(--surface);
   padding: 20px; font-size: 13.5px; line-height: 1.65; color: var(--text);
