@@ -243,6 +243,7 @@ const QUALIFICATION_ALL = [
   "专精特新小巨人", "北京市知识产权试点单位", "专精特新重点小巨人",
   "国家制造业单项冠军", "北京市企业技术中心", "国家企业技术中心",
   "北京市知识产权优势单位", "瞪羚企业", "独角兽企业",
+  "国家级绿色工厂", "国家技术创新示范企业", "国家科学技术进步奖", "国家知识产权优势企业",
 ];
 const EMPTY_PROFILE = {
   name: "", foundedYear: null, registeredCapital: "", contactName: "",
@@ -926,7 +927,7 @@ function computeRows() {
     let included = !excludeReason && (result.status !== "已持有" || LIB.heldMaintenanceIncluded(policy, profile) || LIB.heldStillListed(policy, profile));
     if (adj.removed.indexOf(policy.key) > -1) included = false;
     if (adj.added.indexOf(policy.key) > -1) included = true;
-    return { policy, result, excludeReason, included };
+    return { policy, result, excludeReason, included, defaultHeld: !!(taxReason || districtReason) && result.status !== "已持有", userRemoved: adj.removed.indexOf(policy.key) > -1 };
   });
   const ordered = LIB.applyOrder(rows.map((r) => r.policy), adj.order);
   const byKey = new Map(rows.map((r) => [r.policy.key, r]));
@@ -1157,11 +1158,19 @@ function renderMatch(root) {
       row.addEventListener("drop", () => dropOn(r.policy.key));
       return row;
     };
+    const heldBack = notIncluded.filter((r) => r.defaultHeld && !r.userRemoved);
+    const others = notIncluded.filter((r) => heldBack.indexOf(r) < 0);
     wrap.appendChild(el('<h3 class="section-h" style="margin-top:20px">已纳入</h3>'));
     const incDiv = el("<div></div>"); included.forEach((r) => incDiv.appendChild(renderRow(r))); wrap.appendChild(incDiv);
     if (!included.length) wrap.appendChild(el('<p class="dim" style="padding:12px 0">暂无纳入的政策。</p>'));
-    wrap.appendChild(el('<h3 class="section-h" style="margin-top:32px">未纳入</h3>'));
-    const excDiv = el("<div></div>"); notIncluded.forEach((r) => excDiv.appendChild(renderRow(r))); wrap.appendChild(excDiv);
+    if (heldBack.length) {
+      wrap.appendChild(el('<div class="heldback"><h3 class="section-h" style="margin-top:0">默认不纳入规划书</h3><p style="margin:6px 0 0">区级政策和税务类政策默认不纳入规划书。需要的话，在下面逐条点「加回」，加回后会进入已纳入清单并写进规划书，也可以再去掉。</p></div>'));
+      const hbDiv = el("<div></div>"); heldBack.forEach((r) => hbDiv.appendChild(renderRow(r))); wrap.appendChild(hbDiv);
+    }
+    if (others.length) {
+      wrap.appendChild(el('<h3 class="section-h" style="margin-top:32px">未纳入</h3>'));
+      const excDiv = el("<div></div>"); others.forEach((r) => excDiv.appendChild(renderRow(r))); wrap.appendChild(excDiv);
+    }
     body.appendChild(wrap);
   }
 
@@ -1170,6 +1179,8 @@ function renderMatch(root) {
     const mianCount = included.length - bookRows.length;
     const wrap = el('<div></div>');
     wrap.appendChild(el('<p class="dim" style="margin:0">按已纳入的政策生成 Word 规划书' + (mianCount ? "（免申即享政策不用申报，不进规划书）" : "") + "，包含公司概况、项目规划总表、项目明细与咨询建议。政策名称可点击查看官方原文。</p>"));
+    if (notIncluded.some((r) => r.defaultHeld && !r.userRemoved))
+      wrap.appendChild(el('<p class="dim" style="margin:8px 0 0">区级政策和税务类政策默认未纳入规划书。需要加进去的，回上一步逐条加回。</p>'));
     const btns = el('<div style="margin-top:16px;display:flex;flex-wrap:wrap;gap:8px"></div>');
     const gen = el('<button type="button" class="btn-primary">生成并下载规划书（Word）</button>');
     gen.disabled = !bookRows.length;
