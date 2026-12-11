@@ -258,7 +258,7 @@ const EMPTY_PROFILE = {
   name: "", foundedYear: null, registeredCapital: "", contactName: "",
   contactPhone: "", creditCode: "", legalRep: "", registeredAddress: "",
   mailAddress: "", district: "", govInvestment: "", industryCat: "",
-  industryMajor: "", focus: [], qualifications: [], revenue: null,
+  industryMajor: "", focus: [], industryMiddles: [], qualifications: [], revenue: null,
   rdExpense: null, employees: null, rdStaff: null, inventionPatents: null,
   totalPatents: null, softwareCopyrights: null, honors: "", mainProduct: "",
   standardParticipation: "",
@@ -270,7 +270,7 @@ function loadProfile() {
     const raw = JSON.parse(localStorage.getItem(LS_PROFILE) || "null");
     if (!raw) return { ...EMPTY_PROFILE };
     delete raw.commRecord;
-    return { ...EMPTY_PROFILE, ...raw, focus: raw.focus || [], qualifications: raw.qualifications || [] };
+    return { ...EMPTY_PROFILE, ...raw, focus: raw.focus || [], industryMiddles: raw.industryMiddles || [], qualifications: raw.qualifications || [] };
   } catch (e) { return { ...EMPTY_PROFILE }; }
 }
 function loadAdjustments() {
@@ -335,19 +335,37 @@ function buildMultiSelect(opts) {
       c.appendChild(x); chips.appendChild(c);
     });
   }
+  let query = "";
   function paintPanel() {
-    let h = '<div class="scroll">';
+    const q = query.trim();
+    let h = "";
+    if (opts.searchable)
+      h += '<div style="padding:4px 4px 8px"><input class="input" type="search" placeholder="搜代码或名称，如 651、软件" value="' + esc(query) + '" aria-label="搜索选项"></div>';
+    h += '<div class="scroll">';
+    let shown = 0;
     opts.groups.forEach((g) => {
+      const options = q ? g.options.filter((o) => (o.value + " " + o.label).indexOf(q) > -1) : g.options;
+      if (!options.length) return;
+      shown += options.length;
       if (g.group) h += '<p class="group-name">' + esc(g.group) + "</p>";
-      g.options.forEach((o) => {
+      options.forEach((o) => {
         const on = opts.selected.indexOf(o.value) > -1;
         h += '<button type="button" class="opt" role="option" aria-selected="' + on + '" data-v="' + esc(o.value) + '">' +
           '<span style="display:flex;align-items:center;gap:10px"><span class="check' + (on ? " on" : "") + '">' + CHECK + "</span>" + esc(o.label) + "</span></button>";
       });
     });
+    if (!shown) h += '<p class="small dim" style="padding:12px;margin:0">没有匹配的选项</p>';
     h += '</div><div class="foot"><span class="small dim">已选 ' + opts.selected.length + ' 项</span><button type="button" class="done-btn">完成</button></div>';
     panel.innerHTML = h;
     panel.querySelectorAll(".opt").forEach((b) => b.addEventListener("click", () => { opts.onToggle(b.getAttribute("data-v")); paintAll(); }));
+    const search = panel.querySelector('input[type="search"]');
+    if (search) search.addEventListener("input", () => {
+      query = search.value;
+      const pos = search.selectionStart;
+      paintPanel();
+      const s2 = panel.querySelector('input[type="search"]');
+      if (s2) { s2.focus(); try { s2.setSelectionRange(pos, pos); } catch (e) { /* noop */ } }
+    });
     panel.querySelector(".done-btn").addEventListener("click", () => dd.close());
   }
   function paintAll() { paintBtn(); paintChips(); if (open) paintPanel(); }
@@ -760,9 +778,10 @@ function renderMatch(root) {
     g.appendChild(fieldWrap("是否接受政府投资", selectInput(profile.govInvestment, "是否接受政府投资",
       [{ value: "", label: "未确认" }, { value: "接受", label: "接受" }, { value: "不接受", label: "不接受" }],
       (v) => setProfile({ govInvestment: v }))));
+    let paintMiddles = () => {};
     const catSel = selectInput(profile.industryCat, "行业门类",
       [{ value: "", label: "请选择" }, ...LIB.GB_CATEGORIES.map((c) => ({ value: c.letter, label: c.letter + " " + c.name }))],
-      (v) => { setProfile({ industryCat: v, industryMajor: "" }); paintMajors(); });
+      (v) => { setProfile({ industryCat: v, industryMajor: "" }); paintMajors(); paintMiddles(); });
     g.appendChild(fieldWrap("行业门类", catSel));
     const majorSel = el('<select class="input" aria-label="行业大类"></select>');
     function paintMajors() {
@@ -772,16 +791,63 @@ function renderMatch(root) {
         .map((o) => '<option value="' + esc(o.value) + '">' + esc(o.label) + "</option>").join("");
       majorSel.value = S.profile.industryMajor || "";
     }
-    majorSel.addEventListener("change", () => setProfile({ industryMajor: majorSel.value }));
+    majorSel.addEventListener("change", () => { setProfile({ industryMajor: majorSel.value }); paintMiddles(); });
     paintMajors();
     g.appendChild(fieldWrap("行业大类", majorSel));
     wrap.appendChild(g);
-    const fh = el('<div style="margin-top:20px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">细分方向（可多选）</h3></div>');
-    fh.appendChild(buildMultiSelect({
-      placeholder: "点击选择细分方向", ariaLabel: "细分方向（可多选）",
-      groups: LIB.FOCUS_GROUPS.map((gr) => ({ group: gr.group, options: gr.options.map((o) => ({ value: o.key, label: o.label })) })),
-      selected: profile.focus, onToggle: (v) => toggleList("focus", v),
-    }));
+    const fh = el('<div style="margin-top:20px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">行业中类（可多选）</h3></div>');
+    const midWrap = el("<div></div>");
+    fh.appendChild(midWrap);
+    const derivedEl = el('<p class="small dim" style="margin:8px 0 0"></p>');
+    fh.appendChild(derivedEl);
+    const legacyEl = el('<p class="small" style="margin:8px 0 0;color:var(--accent)"></p>');
+    fh.appendChild(legacyEl);
+    function paintDerived() {
+      const labels = LIB.focusLabelsForProfile(S.profile);
+      derivedEl.textContent = labels.length ? "按所选中类，匹配时会覆盖这些专项方向：" + labels.join("、") : "";
+    }
+    function paintLegacy() {
+      const old = S.profile.focus || [];
+      legacyEl.textContent = old.length && !(S.profile.industryMiddles || []).length
+        ? "这份档案以前选的是细分方向（" + old.map((k) => { const f = LIB.FOCUS_OPTIONS.find((x) => x.key === k); return f ? f.label : k; }).join("、") + "）。现在改按行业中类匹配，旧方向暂时仍生效；勾选任一中类后即以中类为准。"
+        : "";
+    }
+    paintMiddles = () => {
+      midWrap.innerHTML = "";
+      const major = S.profile.industryMajor;
+      if (!major && !(S.profile.industryMiddles || []).length) {
+        midWrap.appendChild(el('<p class="small dim" style="margin:0">先选行业门类和行业大类，这里会列出该大类下的行业中类（GB/T 4754-2017）。</p>'));
+      } else {
+        const groups = [];
+        const seen = new Set();
+        const pushGroup = (code) => {
+          if (seen.has(code)) return;
+          seen.add(code);
+          const f = LIB.findMajor(code);
+          const list = LIB.GB_MIDDLES[code] || [];
+          if (list.length)
+            groups.push({ group: code + " " + (f ? f.major.name : ""), options: list.map((x) => ({ value: x[0], label: x[0] + " " + x[1] })) });
+        };
+        if (major) pushGroup(major);
+        LIB.GB_CATEGORIES.forEach((c) => c.majors.forEach((m) => pushGroup(m.code)));
+        midWrap.appendChild(buildMultiSelect({
+          placeholder: "点击选择行业中类", ariaLabel: "行业中类（可多选）", searchable: true,
+          groups,
+          selected: S.profile.industryMiddles,
+          onToggle: (v) => {
+            toggleList("industryMiddles", v);
+            if (S.profile.industryMiddles.length && (S.profile.focus || []).length)
+              setProfile({ focus: [] });
+            paintLegacy();
+            paintDerived();
+          },
+        }));
+        midWrap.appendChild(el('<p class="small dim" style="margin:8px 0 0">先列所选大类下的中类；企业还涉及其他行业时，可搜索勾选其他大类下的中类。</p>'));
+      }
+      paintDerived();
+    };
+    paintMiddles();
+    paintLegacy();
     wrap.appendChild(fh);
     const qh = el('<div style="margin-top:20px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">已持有资质/荣誉（可多选）</h3></div>');
     qh.appendChild(buildMultiSelect({
