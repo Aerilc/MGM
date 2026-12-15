@@ -405,7 +405,7 @@ function pageTitle(title, desc) {
 }
 
 /* ================= 今日动态 ================= */
-const monState = { day: null, page: 1, pageSize: 30 };
+const monState = { day: null, page: 1, pageSize: 10 };
 function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
