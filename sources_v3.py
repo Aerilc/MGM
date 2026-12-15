@@ -123,6 +123,27 @@ FULL_SOURCES = [
     (TZ, "留言统计", "https://www.bjtzh.gov.cn/bjtz/zwfw/lytjsjwz/", ".shtml", "数据发布", 1),
     (TZ, "意见征集", "https://www.bjtzh.gov.cn/bjtz/zmhd/zcxwjyjzj/", ".shtml", "互动征集", 1),
     (TZ, "政务直播", "https://www.bjtzh.gov.cn/bjtz/zmhd/fzxzwfwyzb/", ".shtml", "互动征集", 1),
+    # 各区新闻 (2026-12-15 按老大要求补齐每区新闻; 只取要闻/动态类主栏目,
+    # 部门动态仅东城/海淀/门头沟三区为本地原创一并纳入, 西城/朝阳部门动态多转载不取;
+    # 页深: 分页 index_1 实测可达的取 2 页, 其余只取第一页。
+    # 延庆区官网 www.bjyq.gov.cn 当日多次连接失败, 未能实测栏目, 暂未接入)
+    ("东城区人民政府", "东城要闻", "https://www.bjdch.gov.cn/ywdt/dcyw/", ".html", "新闻动态", 2),
+    ("东城区人民政府", "部门动态", "https://www.bjdch.gov.cn/ywdt/bmdt/", ".html", "新闻动态", 2),
+    ("西城区人民政府", "西城动态", "https://www.bjxch.gov.cn/xcdt/xcdt.html", ".html", "新闻动态", 1),
+    ("朝阳区人民政府", "朝阳要闻", "https://www.bjchy.gov.cn/dynamic/zwhd/", ".html", "新闻动态", 2),
+    ("丰台区人民政府", "丰台要闻", "https://www.bjft.gov.cn/xwdt/zwyw/", ".shtml", "新闻动态", 1),
+    ("石景山区人民政府", "石景山动态", "https://www.bjsjs.gov.cn/ywdt/sjsdt/", ".shtml", "新闻动态", 2),
+    ("海淀区人民政府", "政务动态", "https://zyk.bjhd.gov.cn/ywdt/hdyw/", ".shtml", "新闻动态", 2),
+    ("海淀区人民政府", "部门动态", "https://zyk.bjhd.gov.cn/ywdt/bmdt/", ".shtml", "新闻动态", 1),
+    ("门头沟区人民政府", "门头沟区要闻", "https://www.bjmtg.gov.cn/bjmtg/zwxx/yw/index.shtml", ".shtml", "新闻动态", 1),
+    ("门头沟区人民政府", "部门动态", "https://www.bjmtg.gov.cn/bjmtg/zwxx/bmdt/index.shtml", ".shtml", "新闻动态", 1),
+    ("房山区人民政府", "房山新闻", "https://www.bjfsh.gov.cn/zhxw/fsdt/", ".shtml", "新闻动态", 2),
+    ("顺义区人民政府", "动态信息", "https://www.bjshy.gov.cn/web/ywdt84/dtxx94/index.html", ".html", "新闻动态", 1),
+    ("昌平区人民政府", "昌平快讯", "https://www.bjchp.gov.cn/cpqzf/ywdt26/cpkx/index.html", ".html", "新闻动态", 1),
+    ("大兴区人民政府", "要闻聚焦", "https://www.bjdx.gov.cn/bjsdxqrmzf/zhyw/dxdt13/index.html", ".html", "新闻动态", 1),
+    ("怀柔区人民政府", "怀柔动态", "https://www.bjhr.gov.cn/ywdt/rdgz/", ".html", "新闻动态", 2),
+    ("平谷区人民政府", "今日平谷", "https://www.bjpg.gov.cn/pgqrmzf/zwxx0/jrpg/index.html", ".html", "新闻动态", 1),
+    ("密云区人民政府", "密云区要闻", "https://www.bjmy.gov.cn/ywdt/myqyw/", ".html", "新闻动态", 2),
     # 工信部
     (MIIT, "新闻发布", "https://www.miit.gov.cn/xwfb/xwfbh/", ".html", "新闻动态", 2),
 ]
