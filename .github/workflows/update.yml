@@ -9,6 +9,13 @@ on:
     - cron: "12,57 0,3,6,9,12,15,18,21 * * *"
     - cron: "42 1,4,7,10,13,16,19,22 * * *"
     - cron: "27 2,5,8,11,14,17,20,23 * * *"
+  # 抓取源或本文件变更时立即跑一轮, 不等下一个定时节点
+  # (自动提交只改 data.json/docs, 不在 paths 内, 不会自触发循环)
+  push:
+    paths:
+      - "sources.py"
+      - "sources_v3.py"
+      - ".github/workflows/update.yml"
   workflow_dispatch:
 
 permissions:
