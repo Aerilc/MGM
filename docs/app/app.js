@@ -461,16 +461,18 @@ function renderMonitor(root) {
   if (monState.page > pageCount) monState.page = pageCount;
   if (monState.page < 1) monState.page = 1;
   const pageItems = dayItems.slice((monState.page - 1) * monState.pageSize, monState.page * monState.pageSize);
-  let lh = '<h3 style="font-size:14px;font-weight:500;margin:0 0 4px">' + esc(dayLabel(monState.day)) + " · " + dayItems.length + " 条</h3>";
+  let lh = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px">' +
+    '<h3 style="font-size:14px;font-weight:500;margin:0">' + esc(dayLabel(monState.day)) + " · " + dayItems.length + " 条</h3>" +
+    (dayItems.length ? '<label style="display:inline-flex;align-items:center;gap:6px;font-size:14px">每页' +
+      '<select id="mon-pagesize" class="input" aria-label="每页条数" style="width:auto">' +
+      [10, 30, 50].map((n) => '<option value="' + n + '"' + (monState.pageSize === n ? " selected" : "") + ">" + n + " 条</option>").join("") +
+      "</select></label>" : "") +
+    "</div>";
   if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有新增。</p>';
   else {
     lh += "<div>" + pageItems.map((a) => articleRowHTML(a, today)).join("") + "</div>";
-    lh += '<div style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
-      '<label style="display:inline-flex;align-items:center;gap:6px;font-size:14px">每页' +
-      '<select id="mon-pagesize" class="input" aria-label="每页条数" style="width:auto">' +
-      [10, 30, 50].map((n) => '<option value="' + n + '"' + (monState.pageSize === n ? " selected" : "") + ">" + n + " 条</option>").join("") +
-      "</select></label>";
     if (pageCount > 1) {
+      lh += '<div style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">';
       lh += '<button type="button" class="btn-small" id="mon-prev-page"' + (monState.page <= 1 ? " disabled" : "") + ">上一页</button>";
       for (let p = 1; p <= pageCount; p++) {
         if (p === 1 || p === pageCount || Math.abs(p - monState.page) <= 2) {
@@ -482,8 +484,8 @@ function renderMonitor(root) {
       }
       lh += '<button type="button" class="btn-small" id="mon-next-page"' + (monState.page >= pageCount ? " disabled" : "") + ">下一页</button>";
       lh += '<span class="dim" style="font-size:14px">第 ' + monState.page + " / " + pageCount + " 页</span>";
+      lh += "</div>";
     }
-    lh += "</div>";
   }
   list.innerHTML = lh;
   const sizeSel = list.querySelector("#mon-pagesize");
