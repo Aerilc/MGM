@@ -184,12 +184,19 @@ def parse_list_page(html, page_url, limit=25):
             continue
         path = urllib.parse.urlparse(url).path
         # 文章页特征: 路径里带日期或 art 段, 且以 .html/.shtml/.htm 结尾
+        # 2026-12-15 扩各区新闻源时补四种区站文章形态: /YYYYMM/ 段 (门头沟)、
+        # 数字id目录/index.html (顺义/大兴/平谷)、32位hex文件名 (朝阳/门头沟)、
+        # 字母+长数字文件名 (西城 pnidpvNNNN)
         if not re.search(r"\.(s?html?|htm)$", path):
             continue
-        if not re.search(r"(20\d{6}|/art/|/20\d{2}/|t20\d{6})", path):
+        if not re.search(r"(20\d{6}|/art/|/20\d{2}/|t20\d{6}|/20\d{4}/"
+                         r"|/\d{5,}/index\.s?html?$|/[0-9a-f]{32}\.s?html?$"
+                         r"|/[a-z]+\d{6,}\.s?html?$)", path):
             continue
         title_m = re.search(r"title=[\"']([^\"']+)[\"']", m.group(0))
         title = clean_text(title_m.group(1)) if title_m else clean_text(inner)
+        # 个别区站标题内嵌行尾日期 (丰台), 剥掉避免标题带日期
+        title = re.sub(r"\s*20\d{2}-\d{1,2}-\d{1,2}\s*$", "", title)
         if len(title) < 8:
             continue
         if url in seen:
@@ -204,7 +211,11 @@ def parse_list_page(html, page_url, limit=25):
         #       ③URL 自带日期 (政府 CMS 的 tYYYYMMDD 即文章生成日)
         pub = None
         nxt = matches[i + 1].start() if i + 1 < len(matches) else m.end() + 400
-        pub = parse_date(html[m.end(): min(nxt, m.end() + 400)])
+        seg = html[m.end(): min(nxt, m.end() + 400)]
+        # 日期在标题前面的版式 (朝阳 [日期] 标题): 下一条的 <li> 之后是下一条的
+        # 日期, 截断在此, 免得把下一条日期错配给本条
+        seg = re.split(r"<(?:li|tr)\b", seg, flags=re.I)[0]
+        pub = parse_date(seg)
         if not pub:
             li_s = max(html.rfind("<li", 0, m.start()), html.rfind("<tr", 0, m.start()))
             li_e = len(html)
@@ -216,6 +227,15 @@ def parse_list_page(html, page_url, limit=25):
                 pub = parse_date(html[li_s:li_e])
         if not pub:
             pub = parse_date(url)
+        if not pub:
+            # 西城版式: 日期拆成「日」与「年-月」两个 div 放在标题前面
+            pre = html[max(0, m.start() - 500):m.start()]
+            dm = list(re.finditer(
+                r">\s*(\d{1,2})\s*</div>\s*<div[^>]*>\s*(20\d{2})-(\d{1,2})\s*</div>", pre))
+            if dm:
+                d = dm[-1]
+                if 1 <= int(d.group(1)) <= 31:
+                    pub = "%s-%02d-%02d" % (d.group(2), int(d.group(3)), int(d.group(1)))
         out.append({"title": title, "url": url, "publish_date": pub})
         if len(out) >= limit:
             break
@@ -244,13 +264,18 @@ def extract_links_loose(html, page_url):
             continue
         path = urllib.parse.urlparse(url).path
         fname = path.rsplit("/", 1)[-1]
-        if re.match(r"^index(_\d+)?\.s?html?$", fname):
-            continue  # 分页页/栏目页本身
+        if re.match(r"^index(_\d+)?\.s?html?$", fname) \
+                and not re.search(r"/\d{5,}/index\.s?html?$", path):
+            continue  # 分页页/栏目页本身 (数字id目录/index.html 是区站文章页, 除外)
         if not re.search(r"\.(s?html?|htm)$", path):
             continue
         # 文章特征 (比 parse_list_page 宽一档): t日期_编号 / /年份/ 段 /
         # 就在本栏目目录下且文件名带数字 (文章页文件名必含日期或编号, 导航页一般没有)
         if not (re.search(r"t20\d{6}_\d+", path) or re.search(r"/20\d{2}/", path)
+                or re.search(r"/20\d{4}/", path)
+                or re.search(r"/\d{5,}/index\.s?html?$", path)
+                or re.search(r"/[0-9a-f]{32}\.s?html?$", path)
+                or re.search(r"/[a-z]+\d{6,}\.s?html?$", path)
                 or (url.startswith(base_dir) and re.search(r"\d", fname))):
             continue
         if url in seen:
