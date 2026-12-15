@@ -405,7 +405,7 @@ function pageTitle(title, desc) {
 }
 
 /* ================= 今日动态 ================= */
-const monState = { day: null, showAll: false };
+const monState = { day: null, page: 1, pageSize: 30 };
 function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
@@ -448,7 +448,7 @@ function renderMonitor(root) {
     back.addEventListener("click", () => pickDay(today));
     daybar.appendChild(back);
   }
-  function pickDay(d) { monState.day = d < earliestDay ? earliestDay : d > today ? today : d; monState.showAll = false; renderMonitor(root); }
+  function pickDay(d) { monState.day = d < earliestDay ? earliestDay : d > today ? today : d; monState.page = 1; renderMonitor(root); }
   function dayLabel(day) {
     if (day === today) return "今日（" + day + "）";
     if (day === addDays(today, -1)) return "昨日（" + day + "）";
@@ -457,15 +457,42 @@ function renderMonitor(root) {
   }
   const dayItems = arts.filter((a) => a.f === monState.day);
   const list = root.querySelector("#mon-daylist");
+  const pageCount = Math.max(1, Math.ceil(dayItems.length / monState.pageSize));
+  if (monState.page > pageCount) monState.page = pageCount;
+  if (monState.page < 1) monState.page = 1;
+  const pageItems = dayItems.slice((monState.page - 1) * monState.pageSize, monState.page * monState.pageSize);
   let lh = '<h3 style="font-size:14px;font-weight:500;margin:0 0 4px">' + esc(dayLabel(monState.day)) + " · " + dayItems.length + " 条</h3>";
   if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有新增。</p>';
   else {
-    lh += "<div>" + (monState.showAll ? dayItems : dayItems.slice(0, 20)).map((a) => articleRowHTML(a, today)).join("") + "</div>";
-    if (dayItems.length > 20) lh += '<div style="margin-top:8px"><button type="button" class="btn-small" id="mon-expand">' + (monState.showAll ? "收起" : "展开全部 " + dayItems.length + " 条") + "</button></div>";
+    lh += "<div>" + pageItems.map((a) => articleRowHTML(a, today)).join("") + "</div>";
+    lh += '<div style="margin-top:16px;display:flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+      '<label style="display:inline-flex;align-items:center;gap:6px;font-size:14px">每页' +
+      '<select id="mon-pagesize" class="input" aria-label="每页条数" style="width:auto">' +
+      [10, 30, 50].map((n) => '<option value="' + n + '"' + (monState.pageSize === n ? " selected" : "") + ">" + n + " 条</option>").join("") +
+      "</select></label>";
+    if (pageCount > 1) {
+      lh += '<button type="button" class="btn-small" id="mon-prev-page"' + (monState.page <= 1 ? " disabled" : "") + ">上一页</button>";
+      for (let p = 1; p <= pageCount; p++) {
+        if (p === 1 || p === pageCount || Math.abs(p - monState.page) <= 2) {
+          lh += '<button type="button" class="btn-small mon-page-num" data-page="' + p + '"' +
+            (p === monState.page ? ' aria-current="page" style="border-color:var(--leaf);color:var(--accent);font-weight:600"' : "") + ">" + p + "</button>";
+        } else if (Math.abs(p - monState.page) === 3) {
+          lh += '<span class="dim" aria-hidden="true">…</span>';
+        }
+      }
+      lh += '<button type="button" class="btn-small" id="mon-next-page"' + (monState.page >= pageCount ? " disabled" : "") + ">下一页</button>";
+      lh += '<span class="dim" style="font-size:14px">第 ' + monState.page + " / " + pageCount + " 页</span>";
+    }
+    lh += "</div>";
   }
   list.innerHTML = lh;
-  const exp = list.querySelector("#mon-expand");
-  if (exp) exp.addEventListener("click", () => { monState.showAll = !monState.showAll; renderMonitor(root); });
+  const sizeSel = list.querySelector("#mon-pagesize");
+  if (sizeSel) sizeSel.addEventListener("change", () => { monState.pageSize = Number(sizeSel.value); monState.page = 1; renderMonitor(root); });
+  const prevPage = list.querySelector("#mon-prev-page");
+  if (prevPage) prevPage.addEventListener("click", () => { monState.page -= 1; renderMonitor(root); });
+  const nextPage = list.querySelector("#mon-next-page");
+  if (nextPage) nextPage.addEventListener("click", () => { monState.page += 1; renderMonitor(root); });
+  list.querySelectorAll(".mon-page-num").forEach((b) => b.addEventListener("click", () => { monState.page = Number(b.dataset.page); renderMonitor(root); }));
 
 }
 
