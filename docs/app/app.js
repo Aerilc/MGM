@@ -201,6 +201,14 @@ function isEndedStatus(st) {
   if (!st) return false;
   return st === "已截止" || st === "已结束" || st === "已过期" || st.indexOf("结束") > -1 || st.indexOf("过期") > -1 || st.indexOf("截止") > -1;
 }
+const SOL_INC_KW = ["征集", "申报", "遴选", "揭榜"];
+const SOL_EXC_KW = ["征求意见", "征集意见", "意见的通知", "公示", "名单", "公布", "拟支持", "拟入库",
+  "拟立项", "入选", "中标", "成交", "中选", "比选", "采购", "废止", "失效", "注销", "催告", "送达", "验收结果"];
+function isSolicitationTitle(t) {
+  for (const kw of SOL_EXC_KW) if (t.indexOf(kw) > -1) return false;
+  for (const kw of SOL_INC_KW) if (t.indexOf(kw) > -1) return true;
+  return false;
+}
 function classify(a, today) {
   if (a.o === DX_ORG) {
     if ((a.de && a.de < today) || isEndedStatus(a.st)) return "end";
@@ -213,6 +221,17 @@ function classify(a, today) {
   const t = a.t || "";
   for (const kw of WIN_KW) if (t.indexOf(kw) > -1) return "win";
   if (a.o === "工业和信息化部" && a.c === "文件公示") return "win";
+  /* 非兑现专区条目没有申报状态/截止日期字段，按标题判定是否征集申报类通知，
+     再按发布日期划分状态：14 天内刚开始征集，60 天内申报中，超过按原归类。
+     新收录条目自动套用同一规则，无需改数据管线。 */
+  if (a.fm !== "新闻动态" && a.fm !== "数据发布" && isSolicitationTitle(t)) {
+    const base = a.d || a.f;
+    if (base) {
+      const age = daysLeft(today, base);
+      if (age >= 0 && age <= 14) return "newopen";
+      if (age > 14 && age <= 60) return "money";
+    }
+  }
   if (a.fm === "政策文件" || a.fm === "政策解读") return "rule";
   if (a.fm === "互动征集" && (t.indexOf("征求意见") > -1 || t.indexOf("征集") > -1)) return "rule";
   if (a.fm === "新闻动态" || a.fm === "数据发布" || a.fm === "互动征集") return "wind";
@@ -589,6 +608,11 @@ function libCardHTML(a, today) {
     else { status = "申报中"; statusCls = " live"; }
   } else if (isEndedStatus(a.st) || (left != null && left < 0)) { status = "已截止"; statusCls = " ended"; }
   else if (a.st) status = a.st;
+  else {
+    const z = classify(a, today);
+    if (z === "newopen") { status = "申报中 · 刚开始征集"; statusCls = " live"; }
+    else if (z === "money") { status = "申报中"; statusCls = " live"; }
+  }
   let meta = "";
   if (status) meta += '<span class="lib-status' + statusCls + '">' + esc(status) + "</span>";
   if (a.mm != null && a.mm > 0) meta += '<span class="lib-money">最高 ' + a.mm + " 万元</span>";
@@ -772,7 +796,7 @@ function renderLibrary(root) {
     const zoneOrder = new Map(ZONES.map((z, i) => [z.k, i]));
     const rows = arts.filter((a) => {
       if (!matchesQuery(a, libState.q)) return false;
-      if (libState.zone === "newopen") { if (!isNewOpen(a, today)) return false; }
+      if (libState.zone === "newopen") { if (!isNewOpen(a, today) && zoneOf(a) !== "newopen") return false; }
       else if (libState.zone && zoneOf(a) !== libState.zone) return false;
       if (libState.level && levelOf(a) !== libState.level) return false;
       if (libState.region && regionOf(a) !== libState.region) return false;
