@@ -1,10 +1,14 @@
 name: hourly-update
 
-# 每小时整点过 12 分自动抓取并重建页面 (cron 为 UTC, 每小时一次与时区无关);
-# 高峰期 GitHub 可能延迟十几分钟, 对政策监测无影响。也可在 Actions 页手动触发。
+# 每 45 分钟自动抓取并重建页面 (2026-12-15 老大要求由每小时改 45 分钟);
+# cron 表达式无法直接写 45 分钟周期, 用三条表达式拼出等距 45 分钟:
+# UTC 每 3 小时一轮 :12 -> :57 -> 次时 :42 -> 次时 :27 -> :12 ...
+# 高峰期 GitHub 可能延迟几分钟。也可在 Actions 页手动触发。
 on:
   schedule:
-    - cron: "12 * * * *"
+    - cron: "12,57 0,3,6,9,12,15,18,21 * * *"
+    - cron: "42 1,4,7,10,13,16,19,22 * * *"
+    - cron: "27 2,5,8,11,14,17,20,23 * * *"
   workflow_dispatch:
 
 permissions:
@@ -33,7 +37,7 @@ jobs:
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data.json docs/index.html docs/data.json
           if git diff --cached --quiet; then
-            echo "no changes this hour"
+            echo "no changes this run"
           else
             git commit -m "auto update $(TZ=Asia/Shanghai date +'%Y-%m-%d %H:%M') CST"
             git push
