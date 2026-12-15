@@ -186,6 +186,7 @@ const XICON = '<svg width="11" height="11" viewBox="0 0 24 24" fill="none" strok
 
 const ZONES = [
   { k: "cd", name: "申报中·即将截止" },
+  { k: "newopen", name: "申报中·刚开始征集" },
   { k: "money", name: "申报中·截止较远" },
   { k: "fresh", name: "新发布" },
   { k: "win", name: "结果公示" },
@@ -217,6 +218,12 @@ function classify(a, today) {
   if (a.fm === "新闻动态" || a.fm === "数据发布" || a.fm === "互动征集") return "wind";
   if (a.d && a.d >= addDays(today, -14)) return "fresh";
   return "end";
+}
+/* 刚开始征集：申报中且近 14 天内新发现（数据无申报开始日期，以首次抓到日期为准）。
+   与即将截止可重叠，不进 classify 互斥归类，只作筛选口径。 */
+function isNewOpen(a, today) {
+  return a.o === DX_ORG && a.st === "申报中" && !(a.de && a.de < today) &&
+    !!a.f && a.f >= addDays(today, -14) && a.f <= today;
 }
 function matchesQuery(a, q) {
   if (!q.trim()) return true;
@@ -713,7 +720,7 @@ function renderLibrary(root) {
   const rail = root.querySelector("#lib-rail");
   rail.appendChild(buildFilterBlock(refreshers, "申报状态", [
     { sub: null, options: [{ value: "", label: "全部" }]
-      .concat(["cd", "money", "end"].map((k) => ({ value: k, label: zoneName(k) }))) },
+      .concat(["cd", "newopen", "money", "end"].map((k) => ({ value: k, label: zoneName(k) }))) },
     { sub: "文件类别", options: ["fresh", "win", "rule"].map((k) => ({ value: k, label: zoneName(k) })) },
   ], () => libState.zone, pick("zone"), false));
   rail.appendChild(buildFilterBlock(refreshers, "政策层级", [
@@ -765,13 +772,14 @@ function renderLibrary(root) {
     const zoneOrder = new Map(ZONES.map((z, i) => [z.k, i]));
     const rows = arts.filter((a) => {
       if (!matchesQuery(a, libState.q)) return false;
-      if (libState.zone && zoneOf(a) !== libState.zone) return false;
+      if (libState.zone === "newopen") { if (!isNewOpen(a, today)) return false; }
+      else if (libState.zone && zoneOf(a) !== libState.zone) return false;
       if (libState.level && levelOf(a) !== libState.level) return false;
       if (libState.region && regionOf(a) !== libState.region) return false;
       if (libState.dept && deptOf(a) !== libState.dept) return false;
       return true;
     });
-    const byDateDesc = (x, y) => { const a = x.d || "", b = y.d || ""; return a === b ? 0 : a < b ? 1 : -1; };
+    const byDateDesc = (x, y) => { const a = x.d || x.f || "", b = y.d || y.f || ""; return a === b ? 0 : a < b ? 1 : -1; };
     const deadlineRank = (a) => {
       const ended = (a.de && a.de < today) || isEndedStatus(a.st);
       if (a.de && !ended) return 0;
