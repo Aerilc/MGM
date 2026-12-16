@@ -1062,6 +1062,18 @@ function renderMatch(root) {
   const saveBtn = el('<button type="button" class="btn-plain">保存企业信息</button>');
   saveBtn.addEventListener("click", () => { saveProfile(); saveBtn.textContent = "已保存"; setTimeout(() => { saveBtn.textContent = "保存企业信息"; }, 1500); });
   nav.appendChild(saveBtn);
+  if (step === 0) {
+    const clearBtn = el('<button type="button" class="btn-plain">清空企业信息</button>');
+    clearBtn.addEventListener("click", () => {
+      if (!window.confirm("清空当前企业信息？填过的内容和匹配调整都会清掉，不能恢复。")) return;
+      S.profile = { ...EMPTY_PROFILE, focus: [], industryMiddles: [], qualifications: [] };
+      S.adjustments = { removed: [], added: [], order: [] };
+      saveProfile(); saveAdjustments();
+      matchState.nameError = ""; matchState.step = 0;
+      renderMatch(root);
+    });
+    nav.appendChild(clearBtn);
+  }
 
   const toggleList = (fieldName, value) => {
     const list = S.profile[fieldName];
