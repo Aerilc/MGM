@@ -431,7 +431,7 @@ function pageTitle(title, desc) {
 }
 
 /* ================= 今日动态 ================= */
-const monState = { day: null, page: 1, pageSize: 10 };
+const monState = { day: null, page: 1, pageSize: 10, kind: "policy" };
 function renderMonitor(root) {
   const today = shanghaiToday();
   if (!monState.day) monState.day = today;
@@ -481,7 +481,9 @@ function renderMonitor(root) {
     if (day === addDays(today, -2)) return "前天（" + day + "）";
     return day;
   }
-  const dayItems = arts.filter((a) => a.f === monState.day);
+  const isNews = (a) => a.fm === "新闻动态" || a.fm === "数据发布";
+  const dayAll = arts.filter((a) => a.f === monState.day);
+  const dayItems = dayAll.filter((a) => monState.kind === "news" ? isNews(a) : !isNews(a));
   const list = root.querySelector("#mon-daylist");
   const pageCount = Math.max(1, Math.ceil(dayItems.length / monState.pageSize));
   if (monState.page > pageCount) monState.page = pageCount;
@@ -489,12 +491,19 @@ function renderMonitor(root) {
   const pageItems = dayItems.slice((monState.page - 1) * monState.pageSize, monState.page * monState.pageSize);
   let lh = '<div style="display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px;margin:0 0 4px">' +
     '<h3 style="font-size:14px;font-weight:500;margin:0">' + esc(dayLabel(monState.day)) + " · " + dayItems.length + " 条</h3>" +
+    '<div style="display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px">' +
+    '<div style="display:inline-flex;gap:6px" role="group" aria-label="新增类别">' +
+    [["policy", "政策新增"], ["news", "新闻新增"]].map((k) =>
+      '<button type="button" class="btn-small mon-kind" data-kind="' + k[0] + '"' +
+      (monState.kind === k[0] ? ' aria-current="true" style="border-color:var(--leaf);color:var(--accent);font-weight:600"' : "") +
+      ">" + k[1] + "</button>").join("") +
+    "</div>" +
     (dayItems.length ? '<label style="display:inline-flex;align-items:center;gap:6px;font-size:14px">每页' +
       '<select id="mon-pagesize" class="input" aria-label="每页条数" style="width:auto">' +
       [10, 30, 50].map((n) => '<option value="' + n + '"' + (monState.pageSize === n ? " selected" : "") + ">" + n + " 条</option>").join("") +
       "</select></label>" : "") +
-    "</div>";
-  if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有新增。</p>';
+    "</div></div>";
+  if (!dayItems.length) lh += '<p class="dim" style="padding:16px 0">这天没有' + (monState.kind === "news" ? "新闻" : "政策") + '新增。</p>';
   else {
     lh += "<div>" + pageItems.map((a) => articleRowHTML(a, today)).join("") + "</div>";
     if (pageCount > 1) {
@@ -514,6 +523,7 @@ function renderMonitor(root) {
     }
   }
   list.innerHTML = lh;
+  list.querySelectorAll(".mon-kind").forEach((b) => b.addEventListener("click", () => { monState.kind = b.dataset.kind; monState.page = 1; renderMonitor(root); }));
   const sizeSel = list.querySelector("#mon-pagesize");
   if (sizeSel) sizeSel.addEventListener("change", () => { monState.pageSize = Number(sizeSel.value); monState.page = 1; renderMonitor(root); });
   const prevPage = list.querySelector("#mon-prev-page");
