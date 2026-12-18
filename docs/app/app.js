@@ -2411,6 +2411,14 @@ function renderQualEval(root) {
     b.addEventListener("click", () => { qualState.tab = t.key; renderQualEval(root); });
     tabs.appendChild(b);
   });
+  const clearQualBtn = el('<button type="button" class="btn-small" style="margin-left:auto">清空自评数据</button>');
+  clearQualBtn.addEventListener("click", () => {
+    if (!window.confirm("清空四个资质的自评填写数据？清掉后不能恢复。智能匹配里填过的企业信息还会自动带过来。")) return;
+    qualState.values = { gaoxin: {}, zhuanjing: {}, kexiao: {}, chuangxin: {} };
+    saveQualValues();
+    renderQualEval(root);
+  });
+  tabs.appendChild(clearQualBtn);
   root.appendChild(tabs);
   const meta = el('<p class="dim qual-meta"></p>');
   meta.textContent = "依据：" + def.basis + "。共 " + def.fields.length + " 个填写项，至少填 " + def.minFilled +
