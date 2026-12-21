@@ -498,3 +498,5 @@ def collect_all():
         dedup.append(it)
     log("合计去重后 %d 条" % len(dedup))
     return dedup, report
+
+# manual trigger 2026-12-21 14:37 CST
