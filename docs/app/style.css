@@ -506,7 +506,6 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 /* ---------- 申报周期 ---------- */
 .cy-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 16px; font-size: 13px; color: var(--dim); }
 .cy-swatch { display: inline-block; width: 26px; height: 12px; border-radius: 4px; }
-.cy-swatch-now { background: rgba(212, 165, 116, 0.35); }
 .cy-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .cy-toolbar .level-chips { margin-top: 0; }
 .cy-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -528,9 +527,7 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .cy-window b { color: var(--accent); font-weight: 700; }
 .cy-months { min-width: 0; }
 .cy-track { position: relative; height: 38px; border-radius: 6px;
-  background:
-    linear-gradient(to right, transparent var(--cy-now-left, 0%), rgba(212, 165, 116, 0.18) var(--cy-now-left, 0%), rgba(212, 165, 116, 0.18) calc(var(--cy-now-left, 0%) + 8.333%), transparent calc(var(--cy-now-left, 0%) + 8.333%)),
-    repeating-linear-gradient(to right, transparent 0, transparent calc(8.333% - 1px), var(--border) calc(8.333% - 1px), var(--border) 8.333%);
+  background: repeating-linear-gradient(to right, transparent 0, transparent calc(8.333% - 1px), var(--border) calc(8.333% - 1px), var(--border) 8.333%);
 }
 .cy-seg { position: absolute; top: 15px; height: 20px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; white-space: nowrap; overflow: hidden; }
 .cy-seg-open { background: var(--accent); color: var(--on-accent); font-weight: 500; }
