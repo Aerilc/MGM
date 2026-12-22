@@ -2597,7 +2597,7 @@ function cycleTrack(it, nowM) {
     s.dates.forEach((d) => { h += '<span class="cy-date" style="left:' + ((d.month + 1) * 100 / 12) + '%">' + esc(d.date) + "</span>"; });
   });
   h += '</div><div class="cy-axis">' + [1,2,3,4,5,6,7,8,9,10,11,12].map((m) =>
-    '<span' + (m === nowM ? ' class="cy-now"' : "") + ">" + m + "月</span>").join("") + "</div>";
+    "<span>" + m + "月</span>").join("") + "</div>";
   return h;
 }
 function renderCycle(root) {
@@ -2615,7 +2615,7 @@ function renderCycle(root) {
     '<div class="cy-tools"><span id="cy-month"></span>' +
     '<input id="cy-q" class="input search-input" aria-label="搜索申报周期" placeholder="搜索项目、归口"></div></div>' +
     '<div class="cy-head"><span>项目</span><span>类别</span><span>归口</span><span>申报窗口</span><span class="cy-months">' +
-    [1,2,3,4,5,6,7,8,9,10,11,12].map((m) => '<span class="cy-m' + (m === nowM ? " cy-now" : "") + '">' + m + "月</span>").join("") + "</span></div>" +
+    [1,2,3,4,5,6,7,8,9,10,11,12].map((m) => '<span class="cy-m">' + m + "月</span>").join("") + "</span></div>" +
     '<div id="cy-list"></div>';
   const catBox = root.querySelector("#cy-cats");
   cats.forEach((c) => {
