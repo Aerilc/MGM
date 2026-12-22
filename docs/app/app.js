@@ -2552,10 +2552,53 @@ function renderQualEval(root) {
 /* ================= 申报周期 ================= */
 const CYCLE_ITEMS = [{"name": "北京市企业技术中心梯度培育", "cat": "资质梯队", "dept": "市经信局", "window": "常态化申报", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "首都科技创新券", "cat": "资金奖励", "dept": "市科委", "window": "常态化分期发放", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "固投备案", "cat": "常态化服务", "dept": "发改部门", "window": "常态化办理", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "创新型中小企业", "cat": "资质梯队", "dept": "市经信局", "window": "全年敞口，月度评价", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "中关村高新", "cat": "资质梯队", "dept": "市科委/中关村管委会", "window": "常态化申报", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "中试平台和共性中试平台", "cat": "资金奖励", "dept": "市发改委/经信局/科委", "window": "随有随报，定期联审", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "入驻服务机构智慧地图", "cat": "常态化服务", "dept": "工信部", "window": "常态化申报", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "大创版", "cat": "常态化服务", "dept": "北京股权交易中心", "window": "常态化入板申请，以当年通知为准", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "职称咨询", "cat": "常态化服务", "dept": "人社部门", "window": "常态化咨询", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "顺义区中小企业数字化转型诊转项目", "cat": "区级项目", "dept": "顺义区经信局", "window": "全年敞口申报，6月、8月、10月、12月末分批审核", "months": ["常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常", "常"]}, {"name": "三新·新技术新产品新服务", "cat": "资质梯队", "dept": "市科委", "window": "第一批1月15日至2月4日，第二批10月12日至10月30日", "months": ["报", "报·2/4", "", "", "", "", "", "", "备", "报·10/30", "", ""]}, {"name": "国债两新-设备更新项目", "cat": "资金奖励", "dept": "发改委", "window": "以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "专精特新中小企业", "cat": "资质梯队", "dept": "市经信局", "window": "约2批：1—2月、7—8月", "months": ["报", "报·2/28", "", "", "", "备", "报", "报·8/31", "", "", "", ""]}, {"name": "制造业单项冠军", "cat": "资质梯队", "dept": "工信部", "window": "12月—次年1月", "months": ["报·1/29", "", "", "", "", "", "", "", "备", "备", "备", "报"]}, {"name": "丰台区智能机器人项目", "cat": "区级项目", "dept": "丰台区", "window": "12月—1月", "months": ["报·1/30", "", "", "", "", "", "", "", "", "备", "备", "报"]}, {"name": "北京市自然科学基金", "cat": "资金奖励", "dept": "市科委", "window": "1至2月、8至9月、10月分批申请", "months": ["报", "报·2/26", "", "", "", "", "备", "报", "报·9/11", "报·10/26", "", ""]}, {"name": "顺义区一企一档", "cat": "区级项目", "dept": "顺义区", "window": "以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "重点“小巨人”企业高质量发展", "cat": "资质梯队", "dept": "工信部/财政部", "window": "2—3月", "months": ["备", "报", "报·3/25", "", "", "", "", "", "", "", "", ""]}, {"name": "电力创新奖", "cat": "资金奖励", "dept": "行业协会", "window": "2月2日至4月1日网上申报", "months": ["备", "报", "报", "报·4/1", "", "", "", "", "", "", "", ""]}, {"name": "科技服务业专项企业效能提升项目", "cat": "资金奖励", "dept": "市科委", "window": "第一批2月3日至3月20日，第二批9月1日至9月23日", "months": ["备", "报", "报·3/20", "", "", "", "备", "备", "报·9/23", "", "", ""]}, {"name": "智能工厂", "cat": "资质梯队", "dept": "市经信局", "window": "先进级三批，参考3月13日、7月3日、11月6日截止", "months": ["", "备", "报·3/13", "", "", "备", "报·7/3", "", "", "备", "报·11/6", ""]}, {"name": "专精特新服务站", "cat": "常态化服务", "dept": "市经信局", "window": "3月报名，积分全年做", "months": ["备", "备", "报·3/31", "", "", "", "", "", "", "", "", ""]}, {"name": "老旧厂房改造", "cat": "资金奖励", "dept": "市经信局", "window": "3—4月", "months": ["备", "备", "报", "报·4/15", "", "", "", "", "", "", "", ""]}, {"name": "北京市高精尖产业发展", "cat": "资金奖励", "dept": "市经信局", "window": "第一批指南3月4日起申报，软件智能化方向6月30日截止", "months": ["备", "备", "报", "报", "报", "报·6/30", "", "", "", "", "", ""]}, {"name": "平台赋能数字化转型奖励", "cat": "资金奖励", "dept": "市经信局", "window": "3月4日至6月15日", "months": ["备", "备", "报", "报", "报", "报·6/15", "", "", "", "", "", ""]}, {"name": "创客北京", "cat": "资金奖励", "dept": "市经信局", "window": "4—6月", "months": ["", "", "备", "报", "报", "报·6/30", "", "", "", "", "", ""]}, {"name": "专精特新年度信息更新", "cat": "资质梯队", "dept": "市经信局", "window": "5月31日前", "months": ["", "", "备", "报", "报·5/31", "", "", "", "", "", "", ""]}, {"name": "国家专精特新“小巨人”企业", "cat": "资质梯队", "dept": "工信部", "window": "4—5月", "months": ["备", "备", "备", "报", "报·5/25", "", "", "", "", "", "", ""]}, {"name": "高新技术企业", "cat": "资质梯队", "dept": "市科委", "window": "4—9月，三批截止", "months": ["备", "备", "备", "报", "报·5/15", "报", "报·7/17", "报", "报·9/24", "", "", ""]}, {"name": "国家企业技术中心", "cat": "资质梯队", "dept": "国家发改委", "window": "原则上每两年一次，以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "亦城人才", "cat": "区级项目", "dept": "经开区", "window": "4—12月", "months": ["", "备", "备", "报", "报", "报", "报", "报", "报", "报", "报", "报·12/20"]}, {"name": "科技型中小企业", "cat": "资质梯队", "dept": "市科委", "window": "6—8月，2026年6月1日—8月31日", "months": ["", "", "", "备", "备", "报", "报", "报·8/31", "", "", "", ""]}, {"name": "北京市知识产权优势企业", "cat": "资质梯队", "dept": "市知识产权局", "window": "6—7月", "months": ["", "", "", "备", "备", "报", "报·7/31", "", "", "", "", ""]}, {"name": "新技术新产品首次进入市场", "cat": "资金奖励", "dept": "市科委", "window": "以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "通州区科技计划", "cat": "区级项目", "dept": "通州区科委", "window": "以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "通州区高精尖项目", "cat": "区级项目", "dept": "通州区经信局", "window": "8月31日至10月8日", "months": ["", "", "", "", "", "", "备", "备", "报", "报·10/8", "", ""]}, {"name": "通州区数字经济高质量发展", "cat": "区级项目", "dept": "通州区经信局", "window": "9—10月", "months": ["", "", "", "", "", "", "备", "备", "报", "报·10/8", "", ""]}, {"name": "中小企业合规服务产品", "cat": "常态化服务", "dept": "中国中小企业发展促进中心", "window": "11月征集，11月30日前报送", "months": ["", "", "", "", "", "", "", "", "", "备", "报·11/30", ""]}, {"name": "专利密集型产品备案", "cat": "资质梯队", "dept": "市知识产权局", "window": "备案全年可做；认定11—12月", "months": ["", "", "", "", "", "", "", "", "备", "备", "报", "报·12/31"]}, {"name": "筑基扩容", "cat": "资金奖励", "dept": "市经信局", "window": "以当年通知为准", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}, {"name": "北京市科技计划项目验收", "cat": "常态化服务", "dept": "市科委", "window": "按项目任务书到期验收", "months": ["", "", "", "", "", "", "", "", "", "", "", ""]}];
 const cycleState = { month: "all", cat: "all", q: "" };
-function cycleCell(v) {
-  if (!v) return '<span class="cy-cell cy-empty" aria-hidden="true"></span>';
-  const kind = v.indexOf("报") === 0 ? "cy-open" : (v === "备" ? "cy-prep" : "cy-always");
-  return '<span class="cy-cell ' + kind + '">' + esc(v) + "</span>";
+function cycleKind(v) { return !v ? "" : (v.indexOf("报") === 0 ? "open" : (v === "备" ? "prep" : "always")); }
+function cycleSegments(it) {
+  const segs = [];
+  let i = 0;
+  while (i < 12) {
+    const k = cycleKind(it.months[i]);
+    if (!k) { i++; continue; }
+    let j = i;
+    const dates = [];
+    while (j < 12 && cycleKind(it.months[j]) === k) {
+      const d = it.months[j].indexOf("·");
+      if (d > 0) dates.push({ month: j, date: it.months[j].slice(d + 1) });
+      j++;
+    }
+    segs.push({ kind: k, start: i, end: j - 1, dates: dates });
+    i = j;
+  }
+  return segs;
+}
+function cycleGroup(it) {
+  if (it.months.every((m) => !m)) return 2;
+  if (it.months.every((m) => m === "常")) return 0;
+  return 1;
+}
+function cycleSortKey(it) {
+  let firstOpen = 99, firstAny = 99;
+  it.months.forEach((m, i) => {
+    const k = cycleKind(m);
+    if (k && firstAny === 99) firstAny = i;
+    if (k === "open" && firstOpen === 99) firstOpen = i;
+  });
+  return [cycleGroup(it), firstOpen === 99 ? firstAny : firstOpen, firstAny, it.name];
+}
+function cycleWindow(w) {
+  return esc(w).replace(/(\d{1,2}月\d{1,2}日(?:前)?|以当年通知为准)/g, "<b>$1</b>");
+}
+function cycleTrack(it, nowM) {
+  let h = '<div class="cy-track">';
+  cycleSegments(it).forEach((s) => {
+    const left = s.start * 100 / 12, w = (s.end - s.start + 1) * 100 / 12;
+    const label = s.kind === "always" ? "常态化可报" : (s.kind === "prep" ? (s.end > s.start ? "准备" : "") : (s.end - s.start >= 2 ? "申报" : ""));
+    h += '<span class="cy-seg cy-seg-' + s.kind + '" style="left:calc(' + left + '% + 1px);width:calc(' + w + '% - 2px)">' + label + "</span>";
+    s.dates.forEach((d) => { h += '<span class="cy-date" style="left:' + ((d.month + 1) * 100 / 12) + '%">' + esc(d.date) + "</span>"; });
+  });
+  h += '</div><div class="cy-axis">' + [1,2,3,4,5,6,7,8,9,10,11,12].map((m) =>
+    '<span' + (m === nowM ? ' class="cy-now"' : "") + ">" + m + "月</span>").join("") + "</div>";
+  return h;
 }
 function renderCycle(root) {
   const nowM = Number(shanghaiToday().slice(5, 7));
@@ -2563,17 +2606,18 @@ function renderCycle(root) {
   const monthOpts = [{ value: "all", label: "全部月份" }]
     .concat([1,2,3,4,5,6,7,8,9,10,11,12].map((m) => ({ value: String(m), label: m + "月" })))
     .concat([{ value: "always", label: "常态化" }, { value: "pending", label: "以当年通知为准" }]);
-  root.innerHTML = pageTitle("申报周期", "按月份看项目什么时候申报、什么时候该提前准备。申报窗口参考往年实际时间，具体以当年主管单位通知为准。") +
+  root.innerHTML = pageTitle("申报周期", "按申报开始月份排，横条就是周期：深绿申报、浅绿准备、浅棕常态化，条上日期为参考截止日。申报窗口参考往年实际时间，具体以当年主管单位通知为准。") +
     '<div class="cy-legend">' +
-    '<span class="cy-cell cy-open">报</span><span>申报期，带日期为参考截止日</span>' +
-    '<span class="cy-cell cy-prep">备</span><span>提前准备期</span>' +
-    '<span class="cy-cell cy-always">常</span><span>常态化可报</span></div>' +
+    '<span class="cy-swatch cy-seg-open"></span><span>申报期</span>' +
+    '<span class="cy-swatch cy-seg-prep"></span><span>提前准备期</span>' +
+    '<span class="cy-swatch cy-seg-always"></span><span>常态化可报</span>' +
+    '<span class="cy-swatch cy-swatch-now"></span><span>本月（' + nowM + '月）</span></div>' +
     '<div class="cy-toolbar"><div id="cy-cats" class="level-chips"></div>' +
     '<div class="cy-tools"><span id="cy-month"></span>' +
     '<input id="cy-q" class="input search-input" aria-label="搜索申报周期" placeholder="搜索项目、归口"></div></div>' +
     '<div class="cy-head"><span>项目</span><span>类别</span><span>归口</span><span>申报窗口</span><span class="cy-months">' +
     [1,2,3,4,5,6,7,8,9,10,11,12].map((m) => '<span class="cy-m' + (m === nowM ? " cy-now" : "") + '">' + m + "月</span>").join("") + "</span></div>" +
-    '<div id="cy-list"></div>';
+    '<div id="cy-list" style="--cy-now-left:' + ((nowM - 1) * 100 / 12) + '%"></div>';
   const catBox = root.querySelector("#cy-cats");
   cats.forEach((c) => {
     const b = el('<button type="button" class="' + (cycleState.cat === c ? "active" : "") + '">' + (c === "all" ? "全部类别" : esc(c)) + "</button>");
@@ -2598,14 +2642,26 @@ function paintCycle(root, nowM) {
     return true;
   });
   if (!rows.length) { list.innerHTML = '<p class="dim" style="padding:24px 0">没有符合条件的项目。</p>'; return; }
-  list.innerHTML = rows.map((it) =>
-    '<div class="cy-row"><div class="cy-name">' + esc(it.name) + "</div>" +
-    '<div class="cy-meta">' + esc(it.cat) + "</div>" +
-    '<div class="cy-meta">' + esc(it.dept) + "</div>" +
-    '<div class="cy-window">' + esc(it.window) + "</div>" +
-    '<div class="cy-months">' + it.months.map((m, i) =>
-      '<span class="cy-m' + (i + 1 === nowM ? " cy-mnow" : "") + '"><i>' + (i + 1) + "月</i>" + cycleCell(m) + "</span>").join("") + "</div></div>"
-  ).join("");
+  rows.sort((a, b) => {
+    const ka = cycleSortKey(a), kb = cycleSortKey(b);
+    for (let i = 0; i < 3; i++) if (ka[i] !== kb[i]) return ka[i] - kb[i];
+    return ka[3] < kb[3] ? -1 : 1;
+  });
+  const groupTitles = ["常态化申报 · 全年可报", "按申报开始月份", "以当年通知为准"];
+  let lastGroup = -1;
+  list.innerHTML = rows.map((it) => {
+    const g = cycleGroup(it);
+    let h = "";
+    if (g !== lastGroup) { h += '<div class="cy-group">' + groupTitles[g] + "</div>"; lastGroup = g; }
+    const cur = cycleKind(it.months[nowM - 1]);
+    const status = cur === "open" ? '<span class="cy-status cy-st-open">正在申报</span>' : (cur === "prep" ? '<span class="cy-status cy-st-prep">该准备了</span>' : "");
+    h += '<div class="cy-row"><div class="cy-name">' + esc(it.name) + status + "</div>" +
+      '<div class="cy-meta">' + esc(it.cat) + "</div>" +
+      '<div class="cy-meta">' + esc(it.dept) + "</div>" +
+      '<div class="cy-window">' + cycleWindow(it.window) + "</div>" +
+      '<div class="cy-months">' + cycleTrack(it, nowM) + "</div></div>";
+    return h;
+  }).join("");
 }
 
 /* ================= nav & boot ================= */
