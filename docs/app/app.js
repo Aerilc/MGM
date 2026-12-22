@@ -2610,14 +2610,13 @@ function renderCycle(root) {
     '<div class="cy-legend">' +
     '<span class="cy-swatch cy-seg-open"></span><span>申报期</span>' +
     '<span class="cy-swatch cy-seg-prep"></span><span>提前准备期</span>' +
-    '<span class="cy-swatch cy-seg-always"></span><span>常态化可报</span>' +
-    '<span class="cy-swatch cy-swatch-now"></span><span>本月（' + nowM + '月）</span></div>' +
+    '<span class="cy-swatch cy-seg-always"></span><span>常态化可报</span></div>' +
     '<div class="cy-toolbar"><div id="cy-cats" class="level-chips"></div>' +
     '<div class="cy-tools"><span id="cy-month"></span>' +
     '<input id="cy-q" class="input search-input" aria-label="搜索申报周期" placeholder="搜索项目、归口"></div></div>' +
     '<div class="cy-head"><span>项目</span><span>类别</span><span>归口</span><span>申报窗口</span><span class="cy-months">' +
     [1,2,3,4,5,6,7,8,9,10,11,12].map((m) => '<span class="cy-m' + (m === nowM ? " cy-now" : "") + '">' + m + "月</span>").join("") + "</span></div>" +
-    '<div id="cy-list" style="--cy-now-left:' + ((nowM - 1) * 100 / 12) + '%"></div>';
+    '<div id="cy-list"></div>';
   const catBox = root.querySelector("#cy-cats");
   cats.forEach((c) => {
     const b = el('<button type="button" class="' + (cycleState.cat === c ? "active" : "") + '">' + (c === "all" ? "全部类别" : esc(c)) + "</button>");
