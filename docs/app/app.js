@@ -2661,8 +2661,6 @@ function paintCycle(root, nowM) {
     const prepRows = rows.filter((it) => cycleKind(it.months[selM - 1]) === "prep").sort(byCycle);
     const alwaysRows = rows.filter((it) => cycleKind(it.months[selM - 1]) === "always").sort(byCycle);
     let h = "";
-    if (openRows.length) h += '<div class="cy-group">' + selM + "月申报</div>" + openRows.map(rowHtml).join("");
-    if (prepRows.length) h += '<div class="cy-group">' + selM + "月准备</div>" + prepRows.map(rowHtml).join("");
     if (alwaysRows.length) {
       h += '<button type="button" class="cy-fold" id="cy-always-toggle" aria-expanded="' + cycleState.alwaysOpen + '">' +
         '<span class="cy-fold-title">常态化申报·全年可报</span>' +
@@ -2671,6 +2669,8 @@ function paintCycle(root, nowM) {
         (cycleState.alwaysOpen ? "M6 15l6-6 6 6" : "M6 9l6 6 6-6") + '"/></svg></span></button>';
       if (cycleState.alwaysOpen) h += alwaysRows.map(rowHtml).join("");
     }
+    if (openRows.length) h += '<div class="cy-group">' + selM + "月申报</div>" + openRows.map(rowHtml).join("");
+    if (prepRows.length) h += '<div class="cy-group">' + selM + "月准备</div>" + prepRows.map(rowHtml).join("");
     list.innerHTML = h;
     const toggle = list.querySelector("#cy-always-toggle");
     if (toggle) toggle.addEventListener("click", () => { cycleState.alwaysOpen = !cycleState.alwaysOpen; paintCycle(root, nowM); });
