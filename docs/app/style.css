@@ -505,6 +505,8 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 
 /* ---------- 申报周期 ---------- */
 .cy-legend { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-bottom: 16px; font-size: 13px; color: var(--dim); }
+.cy-swatch { display: inline-block; width: 26px; height: 12px; border-radius: 4px; }
+.cy-swatch-now { background: rgba(212, 165, 116, 0.35); }
 .cy-toolbar { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 16px; }
 .cy-toolbar .level-chips { margin-top: 0; }
 .cy-tools { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; }
@@ -512,21 +514,30 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
 .cy-tools .search-input { width: 200px; }
 .cy-head, .cy-row { display: grid; grid-template-columns: minmax(150px, 1.5fr) 84px 96px minmax(150px, 1.3fr) minmax(360px, 3fr); gap: 10px; align-items: center; }
 .cy-head { padding: 8px 12px; font-size: 12px; color: var(--dim); border-bottom: 1px solid var(--border); }
-.cy-head .cy-now { color: var(--accent); font-weight: 700; }
-.cy-row { padding: 10px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
-.cy-row:first-child { border-radius: 16px 16px 0 0; }
+.cy-head .cy-months { display: grid; grid-template-columns: repeat(12, 1fr); }
+.cy-head .cy-m { text-align: center; padding: 3px 0; border-radius: 6px; }
+.cy-head .cy-now { color: var(--accent); font-weight: 700; background: rgba(212, 165, 116, 0.28); text-decoration: underline; text-decoration-color: var(--gold); text-decoration-thickness: 2px; text-underline-offset: 3px; }
+.cy-group { font-family: var(--font-serif); font-size: 15px; font-weight: 600; color: var(--deep); padding: 18px 12px 8px; }
+.cy-row { padding: 8px 12px; border-bottom: 1px solid var(--border); background: var(--surface); }
 .cy-name { font-weight: 500; }
+.cy-status { display: inline-block; margin-left: 8px; padding: 1px 8px; border-radius: 999px; font-size: 11px; font-weight: 500; vertical-align: 1px; white-space: nowrap; }
+.cy-st-open { background: var(--accent); color: var(--on-accent); }
+.cy-st-prep { background: rgba(168, 197, 160, 0.45); color: var(--deep); }
 .cy-meta { font-size: 13px; color: var(--dim); }
 .cy-window { font-size: 13px; }
-.cy-months { display: grid; grid-template-columns: repeat(12, 1fr); gap: 3px; min-width: 0; }
-.cy-m { display: block; text-align: center; min-width: 0; }
-.cy-m i { display: none; font-style: normal; }
-.cy-cell { display: inline-flex; align-items: center; justify-content: center; min-width: 26px; height: 24px; padding: 0 4px; border-radius: 7px; font-size: 11px; white-space: nowrap; }
-.cy-open { background: var(--accent); color: var(--on-accent); font-weight: 500; }
-.cy-prep { background: rgba(168, 197, 160, 0.35); color: var(--deep); }
-.cy-always { background: rgba(196, 164, 132, 0.28); color: var(--deep); }
-.cy-empty { background: transparent; }
-.cy-mnow .cy-cell { outline: 2px solid var(--gold); outline-offset: 1px; }
+.cy-window b { color: var(--accent); font-weight: 700; }
+.cy-months { min-width: 0; }
+.cy-track { position: relative; height: 38px; border-radius: 6px;
+  background:
+    linear-gradient(to right, transparent var(--cy-now-left, 0%), rgba(212, 165, 116, 0.18) var(--cy-now-left, 0%), rgba(212, 165, 116, 0.18) calc(var(--cy-now-left, 0%) + 8.333%), transparent calc(var(--cy-now-left, 0%) + 8.333%)),
+    repeating-linear-gradient(to right, transparent 0, transparent calc(8.333% - 1px), var(--border) calc(8.333% - 1px), var(--border) 8.333%);
+}
+.cy-seg { position: absolute; top: 15px; height: 20px; border-radius: 6px; display: flex; align-items: center; justify-content: center; font-size: 11px; white-space: nowrap; overflow: hidden; }
+.cy-seg-open { background: var(--accent); color: var(--on-accent); font-weight: 500; }
+.cy-seg-prep { background: rgba(168, 197, 160, 0.5); color: var(--deep); }
+.cy-seg-always { background: rgba(196, 164, 132, 0.35); color: var(--deep); }
+.cy-date { position: absolute; top: 0; transform: translateX(-100%); padding-right: 2px; font-size: 11px; font-weight: 700; color: var(--accent); font-variant-numeric: tabular-nums; white-space: nowrap; line-height: 1.2; }
+.cy-axis { display: none; }
 @media (max-width: 1100px) {
   .cy-head { display: none; }
   .cy-row { grid-template-columns: 1fr auto; grid-template-areas: "name cat" "dept window" "months months"; row-gap: 6px; border: 1px solid var(--border); border-radius: 16px; margin-bottom: 10px; padding: 14px; }
@@ -534,8 +545,9 @@ button:focus-visible, a:focus-visible, summary:focus-visible,
   .cy-row .cy-meta:nth-child(2) { grid-area: cat; }
   .cy-row .cy-meta:nth-child(3) { grid-area: dept; }
   .cy-window { grid-area: window; text-align: right; }
-  .cy-row .cy-months { grid-area: months; grid-template-columns: repeat(6, 1fr); gap: 6px 3px; margin-top: 4px; }
-  .cy-m i { display: block; font-size: 10px; color: var(--dim); line-height: 1.4; }
+  .cy-row .cy-months { grid-area: months; margin-top: 4px; }
+  .cy-axis { display: grid; grid-template-columns: repeat(12, 1fr); font-size: 10px; color: var(--dim); text-align: center; margin-top: 2px; }
+  .cy-axis .cy-now { color: var(--accent); font-weight: 700; }
   .cy-tools, .cy-tools .search-input { width: 100%; }
   .cy-tools select.input { flex: 1; }
 }
