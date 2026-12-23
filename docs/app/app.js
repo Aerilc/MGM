@@ -1177,13 +1177,6 @@ function renderMatch(root) {
     paintMiddles();
     paintLegacy();
     wrap.appendChild(fh);
-    const qh = el('<div style="margin-top:20px"><h3 style="font-size:14px;font-weight:500;margin:0 0 6px">已持有资质/荣誉（可多选）</h3></div>');
-    qh.appendChild(buildMultiSelect({
-      placeholder: "点击选择已持有资质/荣誉", ariaLabel: "已持有资质/荣誉（可多选）",
-      groups: [{ options: QUALIFICATION_ALL.map((q) => ({ value: q, label: q })) }],
-      selected: profile.qualifications, onToggle: (v) => toggleList("qualifications", v),
-    }));
-    wrap.appendChild(qh);
     body.appendChild(wrap);
   }
 
@@ -1199,15 +1192,15 @@ function renderMatch(root) {
     g.appendChild(fieldWrap("专利总数（件）", numInput(profile.totalPatents, "专利总数（件）", (v) => setProfile({ totalPatents: v }))));
     g.appendChild(fieldWrap("软件著作权（件）", numInput(profile.softwareCopyrights, "软件著作权（件）", (v) => setProfile({ softwareCopyrights: v }))));
     const honorsWrap = el("<div></div>");
-    honorsWrap.appendChild(textInput(profile.honors, "已获荣誉补充", (v) => setProfile({ honors: v }), "列表里没有的资质/荣誉，在这里补充"));
-    if ((profile.qualifications || []).length) {
-      const qc = el('<div class="chips"></div>');
-      profile.qualifications.forEach((q) => qc.appendChild(el('<span class="chip">' + esc(q) + "</span>")));
-      honorsWrap.appendChild(qc);
-    } else {
-      honorsWrap.appendChild(el('<p class="small dim" style="margin:8px 0 0">第二步选的已持有资质/荣誉会显示在这里。</p>'));
-    }
-    g.appendChild(fieldWrap("已获荣誉", honorsWrap));
+    honorsWrap.appendChild(buildMultiSelect({
+      placeholder: "点击选择已持有资质/荣誉", ariaLabel: "已持有资质/荣誉（可多选）",
+      groups: [{ options: QUALIFICATION_ALL.map((q) => ({ value: q, label: q })) }],
+      selected: profile.qualifications, onToggle: (v) => toggleList("qualifications", v),
+    }));
+    const honorsExtra = textInput(profile.honors, "已获荣誉补充", (v) => setProfile({ honors: v }), "列表里没有的资质/荣誉，在这里补充");
+    honorsExtra.style.marginTop = "8px";
+    honorsWrap.appendChild(honorsExtra);
+    g.appendChild(fieldWrap("已持有资质/荣誉（可多选）", honorsWrap));
     g.appendChild(fieldWrap("主营产品", textInput(profile.mainProduct, "主营产品", (v) => setProfile({ mainProduct: v }))));
     g.appendChild(fieldWrap("标准参与情况", textInput(profile.standardParticipation, "标准参与情况", (v) => setProfile({ standardParticipation: v }), "如：主导制定国家标准1项、参与行业标准2项")));
     wrap.appendChild(g);
