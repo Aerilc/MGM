@@ -1192,13 +1192,21 @@ function renderMatch(root) {
     g.appendChild(fieldWrap("专利总数（件）", numInput(profile.totalPatents, "专利总数（件）", (v) => setProfile({ totalPatents: v }))));
     g.appendChild(fieldWrap("软件著作权（件）", numInput(profile.softwareCopyrights, "软件著作权（件）", (v) => setProfile({ softwareCopyrights: v }))));
     const honorsWrap = el("<div></div>");
+    const honorsExtra = textInput(profile.honors, "其他资质/荣誉补充", (v) => setProfile({ honors: v }), "请补充其他资质/荣誉");
+    honorsExtra.style.marginTop = "8px";
+    if ((profile.honors || "").trim() && !(profile.qualifications || []).includes("其他")) {
+      profile.qualifications.push("其他"); saveProfile();
+    }
+    const paintHonorsExtra = () => {
+      honorsExtra.style.display = (S.profile.qualifications || []).includes("其他") ? "" : "none";
+    };
     honorsWrap.appendChild(buildMultiSelect({
       placeholder: "点击选择已持有资质/荣誉", ariaLabel: "已持有资质/荣誉（可多选）",
-      groups: [{ options: QUALIFICATION_ALL.map((q) => ({ value: q, label: q })) }],
-      selected: profile.qualifications, onToggle: (v) => toggleList("qualifications", v),
+      groups: [{ options: [...QUALIFICATION_ALL, "其他"].map((q) => ({ value: q, label: q })) }],
+      selected: profile.qualifications,
+      onToggle: (v) => { toggleList("qualifications", v); paintHonorsExtra(); },
     }));
-    const honorsExtra = textInput(profile.honors, "已获荣誉补充", (v) => setProfile({ honors: v }), "列表里没有的资质/荣誉，在这里补充");
-    honorsExtra.style.marginTop = "8px";
+    paintHonorsExtra();
     honorsWrap.appendChild(honorsExtra);
     g.appendChild(fieldWrap("已持有资质/荣誉（可多选）", honorsWrap));
     g.appendChild(fieldWrap("主营产品", textInput(profile.mainProduct, "主营产品", (v) => setProfile({ mainProduct: v }))));
