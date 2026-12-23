@@ -6192,7 +6192,7 @@ window.LIB = (() => {
       { label: "所属行业", value: industryFullLabel(profile).replace(/^\d+\s+/, "").replace(/（[A-Z]\s+([^）]+)）/, "（$1）").replace(/；中类：/, "；").replace(/\d{3}\s+/g, "") },
       { label: "知识产权/标准制定", value: ipParts.join("、") },
       { label: "人员规模", value: staff },
-      { label: "已获荣誉", value: [...profile.qualifications, ...(profile.honors && profile.honors.trim() && !profile.qualifications.includes(profile.honors.trim()) ? [profile.honors.trim()] : [])].join("、") },
+      { label: "已获荣誉", value: [...profile.qualifications.filter((q) => q !== "其他"), ...(profile.qualifications.includes("其他") && profile.honors && profile.honors.trim() && !profile.qualifications.includes(profile.honors.trim()) ? [profile.honors.trim()] : [])].join("、") },
       { label: "资质证书", value: "" }
     ];
     return rows.map((r) => {
