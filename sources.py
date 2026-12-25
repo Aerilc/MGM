@@ -489,12 +489,32 @@ def collect_all():
     run("政策兑现专区", scrape_declare)
     run("工信部-政策文件库", scrape_miit_search)
     run("梯度培育平台-部级公告", scrape_zjtx)
-    # 按链接去重 (同一篇文章可能同时挂在两个栏目下)
-    dedup, seen = [], set()
+    # 去重: 先按链接, 再按 机构+标题+发布日期 (同一通知常同时挂通知公告与
+    # 政策文件两栏目, 两条链接不同; 2026-12-25 实测通知公告那条链接 404、
+    # 政策文件那条可开, 故同题优先保留政策文件栏目/zwgk 链接)
+    def _rank(it):
+        score = 0
+        if it.get("column") == "政策文件":
+            score += 2
+        if "/zwgk/" in it.get("url", ""):
+            score += 1
+        return score
+    best = {}
+    order = []
     for it in all_items:
-        if it["url"] in seen:
+        key = (it.get("org", ""), it.get("title", "").strip(),
+               it.get("publish_date") or "")
+        if key not in best:
+            best[key] = it
+            order.append(key)
+        elif _rank(it) > _rank(best[key]):
+            best[key] = it
+    dedup, seen_url = [], set()
+    for key in order:
+        it = best[key]
+        if it["url"] in seen_url:
             continue
-        seen.add(it["url"])
+        seen_url.add(it["url"])
         dedup.append(it)
     log("合计去重后 %d 条" % len(dedup))
     return dedup, report
