@@ -183,6 +183,28 @@ def do_fetch():
                             gap = 999
                         merged["f"] = today if gap <= 3 else ""
                     items[u] = merged
+            # 清理库内同机构+同标题+同发布日期的重复条目 (历史积累的两栏目
+            # 双链接, 优先保留政策文件栏目/zwgk 链接, 其余删除)
+            def _dup_rank(it):
+                score = 0
+                if it.get("c") == "政策文件":
+                    score += 2
+                if "/zwgk/" in it.get("u", ""):
+                    score += 1
+                return score
+            _groups = {}
+            for _u, _it in items.items():
+                _k = (_it.get("o", ""), (_it.get("t") or "").strip(),
+                      _it.get("d") or "", _it.get("gov", ""),
+                      _it.get("region", ""))
+                _groups.setdefault(_k, []).append(_u)
+            for _k, _us in _groups.items():
+                if len(_us) < 2 or not _k[1]:
+                    continue
+                _keep = max(_us, key=lambda _u: _dup_rank(items[_u]))
+                for _u in _us:
+                    if _u != _keep:
+                        del items[_u]
             _state["last_fetch_at"] = now_str()
             # report 的 n 改为库内现存条数 (含历史积累), 与页面 sources 展示一致
             counts = {}
