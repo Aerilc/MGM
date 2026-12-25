@@ -411,11 +411,28 @@ def collect_all():
         else:
             report.append({"o": org, "c": column, "n": len(items), "ok": True})
             all_items.extend(items)
-    dedup, seen = [], set()
+    # 去重: 同机构+同标题+同发布日期只留一条 (同一通知常挂通知公告与政策文件
+    # 两栏目, 链接不同; 2026-12-25 实测通知公告链接 404、政策文件链接可开,
+    # 故优先保留政策文件栏目/zwgk 链接)
+    def _rank(it):
+        score = 0
+        if it.get("c") == "政策文件":
+            score += 2
+        if "/zwgk/" in it.get("u", ""):
+            score += 1
+        return score
+    best, order = {}, []
     for it in all_items:
+        key = (it.get("o", ""), (it.get("t") or "").strip(), it.get("d") or "", it.get("gov", ""), it.get("region", ""))
+        if key not in best:
+            best[key] = it; order.append(key)
+        elif _rank(it) > _rank(best[key]):
+            best[key] = it
+    dedup, seen = [], set()
+    for key in order:
+        it = best[key]
         if it["u"] in seen:
             continue
-        seen.add(it["u"])
-        dedup.append(it)
+        seen.add(it["u"]); dedup.append(it)
     base.log("合计去重后 %d 条" % len(dedup))
     return dedup, report
